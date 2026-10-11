@@ -55,6 +55,9 @@
       "source": "tsetmc.com",
       "fetched_at": "2026-10-11T13:48:27Z",
       "timezone": "Asia/Tehran",
+      "calendar": "gregorian",
+      "is_cached": false,
+      "cache_age_seconds": 0.0,
       "units": {
         "ins_code": "string_numeric_id"
       }
@@ -104,6 +107,9 @@
       "fetched_at": "2026-10-11T13:48:27Z",
       "trading_date": "2026-10-11",
       "timezone": "Asia/Tehran",
+      "calendar": "gregorian",
+      "is_cached": false,
+      "cache_age_seconds": 0.0,
       "units": {
         "index_value": "points",
         "change": "points",
@@ -164,6 +170,9 @@
       "source": "tsetmc.com",
       "fetched_at": "2026-10-11T13:48:27Z",
       "timezone": "Asia/Tehran",
+      "calendar": "gregorian",
+      "is_cached": false,
+      "cache_age_seconds": 0.0,
       "units": {
         "price": "IRR",
         "base_volume": "shares",
@@ -217,6 +226,9 @@
       "as_of": "16:46:57",
       "trading_date": "2026-10-11",
       "timezone": "Asia/Tehran",
+      "calendar": "gregorian",
+      "is_cached": false,
+      "cache_age_seconds": 0.0,
       "units": {
         "price": "IRR",
         "volume": "shares",
@@ -274,6 +286,9 @@
       "source": "tsetmc.com",
       "fetched_at": "2026-10-11T13:48:27Z",
       "timezone": "Asia/Tehran",
+      "calendar": "gregorian",
+      "is_cached": false,
+      "cache_age_seconds": 0.0,
       "units": {
         "price": "IRR",
         "volume": "shares",
@@ -330,6 +345,9 @@
       "source": "tsetmc.com",
       "fetched_at": "2026-10-11T13:48:27Z",
       "timezone": "Asia/Tehran",
+      "calendar": "gregorian",
+      "is_cached": false,
+      "cache_age_seconds": 0.0,
       "units": {
         "volume": "shares",
         "count": "persons_or_institutions",
@@ -393,7 +411,11 @@
     "meta": {
       "source": "tsetmc.com",
       "fetched_at": "2026-10-11T13:48:27Z",
+      "trading_date": "2026-10-11",
       "timezone": "Asia/Tehran",
+      "calendar": "gregorian",
+      "is_cached": false,
+      "cache_age_seconds": 0.0,
       "units": {
         "price": "IRR",
         "volume": "shares",
