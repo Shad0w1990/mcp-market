@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BacktestView } from './components/BacktestView';
 import { CodalView } from './components/CodalView';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { EventStudyView } from './components/EventStudyView';
 import { FeatureLibrary } from './components/FeatureLibrary';
 import { FormulaLab } from './components/FormulaLab';
@@ -12,6 +13,7 @@ import { MacroView } from './components/MacroView';
 import { ResearchLabView } from './components/ResearchLabView';
 import { ScreenerView } from './components/ScreenerView';
 import { SelfVerificationView } from './components/SelfVerificationView';
+import { SettingsView } from './components/SettingsView';
 import { SymbolDetailView } from './components/SymbolDetailView';
 import { SymbolSearch } from './components/SymbolSearch';
 import { TechnicalAnalysisView } from './components/TechnicalAnalysisView';
@@ -35,7 +37,8 @@ type ActiveTab =
   | 'lmstudio'
   | 'formulalab'
   | 'features'
-  | 'fundamentals';
+  | 'fundamentals'
+  | 'settings';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -76,7 +79,8 @@ export const App: React.FC = () => {
   }, []);
 
   return (
-    <div className="app-container">
+    <ErrorBoundary>
+      <div className="app-container">
       {/* Header */}
       <header className="app-header">
         <div className="brand-area">
@@ -201,6 +205,12 @@ export const App: React.FC = () => {
         >
           📑 تحلیل بنیادی کدال (P6)
         </button>
+        <button
+          className={`btn ${activeTab === 'settings' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('settings')}
+        >
+          ⚙️ تنظیمات و سیستم (Settings)
+        </button>
       </nav>
 
       {/* Mandatory Statutory Disclaimer */}
@@ -252,6 +262,7 @@ export const App: React.FC = () => {
         {activeTab === 'formulalab' && <FormulaLab />}
         {activeTab === 'features' && <FeatureLibrary />}
         {activeTab === 'fundamentals' && <FundamentalsView />}
+        {activeTab === 'settings' && <SettingsView />}
       </main>
 
       {/* Footer */}
@@ -260,6 +271,7 @@ export const App: React.FC = () => {
         <div>نسخه قرارداد خروجی: ۱.۰.۰ | تأیید مالک: انحصاری و الزامی</div>
       </footer>
     </div>
+    </ErrorBoundary>
   );
 };
 
