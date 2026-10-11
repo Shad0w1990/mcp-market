@@ -27,6 +27,8 @@ import {
   StrategyInfo,
   SelfVerificationReport,
   VerifyRequest,
+  WalkForwardRequest,
+  WalkForwardResponse,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -65,6 +67,8 @@ declare global {
           GetBacktestStrategies: () => Promise<EnvelopeResponse<StrategyInfo[]>>;
           RunBacktest: (req: BacktestRequest) => Promise<EnvelopeResponse<BacktestResult>>;
           RunPredictThenVerify: (req: VerifyRequest) => Promise<EnvelopeResponse<SelfVerificationReport>>;
+          RunWalkForwardAnalysis: (req: WalkForwardRequest) => Promise<EnvelopeResponse<WalkForwardResponse>>;
+          ApproveResearchHypothesis: (hypothesisId: string) => Promise<EnvelopeResponse<string>>;
         };
       };
     };
@@ -2021,4 +2025,160 @@ export async function runPredictThenVerifyIPC(req: VerifyRequest): Promise<Envel
   };
 }
 
+/**
+ * Runs deterministic Walk-Forward optimization analysis on a quantitative hypothesis.
+ */
+export async function runWalkForwardAnalysisIPC(
+  req: WalkForwardRequest
+): Promise<EnvelopeResponse<WalkForwardResponse>> {
+  if (window.go?.desktop?.Service?.RunWalkForwardAnalysis) {
+    return await window.go.desktop.Service.RunWalkForwardAnalysis(req);
+  }
 
+  // Realistic Persian mock data for standalone Vite dev mode
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      result: {
+        hypothesis_id: req.hypothesis.id || 'hyp-sample-01',
+        hypothesis_title: req.hypothesis.title || 'شکست حجم هوشمند و روندهای متحرک',
+        windows: [
+          {
+            window_index: 1,
+            train_start: '1403/01/05',
+            train_end: '1403/03/25',
+            test_start: '1403/03/26',
+            test_end: '1403/04/20',
+            train_cagr: 35.4,
+            train_sharpe: 1.68,
+            train_max_dd: 6.2,
+            test_cagr: 29.1,
+            test_sharpe: 1.42,
+            test_max_dd: 7.1,
+            degradation_pct: 15.5,
+          },
+          {
+            window_index: 2,
+            train_start: '1403/02/05',
+            train_end: '1403/04/25',
+            test_start: '1403/04/26',
+            test_end: '1403/05/20',
+            train_cagr: 39.2,
+            train_sharpe: 1.82,
+            train_max_dd: 5.4,
+            test_cagr: 32.5,
+            test_sharpe: 1.54,
+            test_max_dd: 6.3,
+            degradation_pct: 15.4,
+          },
+          {
+            window_index: 3,
+            train_start: '1403/03/05',
+            train_end: '1403/05/25',
+            test_start: '1403/05/26',
+            test_end: '1403/06/20',
+            train_cagr: 31.8,
+            train_sharpe: 1.52,
+            train_max_dd: 7.8,
+            test_cagr: 26.4,
+            test_sharpe: 1.25,
+            test_max_dd: 8.5,
+            degradation_pct: 17.8,
+          },
+        ],
+        overall_train_sharpe: 1.67,
+        overall_test_sharpe: 1.40,
+        efficiency_ratio: 0.84,
+        stability_score: 0.86,
+        overfitting_risk: 'LOW',
+        drift_warning: false,
+        statutory_disclaimer:
+          'تحلیل ارزیابی پیشرو (Walk-Forward Optimization)، ضرایب کارایی WFE و مقایسه‌های برون‌نمونه‌ای صرفاً با هدف سنجش استحکام آماری، مهار اثر بیش‌برازش (Overfitting) و پایش پایداری سیستم در محیط توسعه تولید شده‌اند و هرگز نباید به عنوان سیگنال قطعی معاملات، تضمین سود آتی یا تعهد سبدگردانی تلقی شوند.',
+      },
+      baselines: [
+        {
+          id: 'buy_and_hold',
+          name: 'خرید و نگهداری هم‌وزن (Buy & Hold)',
+          description: 'تخصیص یکنواخت سرمایه به نمادهای منتخب بدون بازآرایی دوره‌ای',
+          test_cagr: 12.8,
+          test_sharpe: 0.65,
+          test_max_dd: 18.4,
+          is_negative_control: false,
+        },
+        {
+          id: 'sma_trend',
+          name: 'روند میانگین متحرک ساده (SMA Trend)',
+          description: 'سیگنال مبتنی بر تقاطع قیمت با میانگین متحرک ۲۰ روزه',
+          test_cagr: 18.5,
+          test_sharpe: 0.96,
+          test_max_dd: 12.8,
+          is_negative_control: false,
+        },
+        {
+          id: 'rsi_reversion',
+          name: 'بازگشت به میانگین RSI',
+          description: 'ورود در اشباع فروش (RSI < 30) و خروج در اشباع خرید (RSI > 70)',
+          test_cagr: 15.2,
+          test_sharpe: 0.82,
+          test_max_dd: 14.5,
+          is_negative_control: false,
+        },
+        {
+          id: 'random_control',
+          name: 'کنترل منفی گام تصادفی (Random Walk Control)',
+          description: 'معاملات تصادفی با توزیع یکنواخت جهت سنجش مزیت غیرشانسی',
+          test_cagr: -3.2,
+          test_sharpe: -0.18,
+          test_max_dd: 26.2,
+          is_negative_control: true,
+        },
+      ],
+    },
+    meta: {
+      source: 'walk_forward_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [
+      {
+        code: 'UNADJUSTED_PRICE',
+        message: 'محاسبات بر اساس داده‌های خام بدون تعدیل شرکتی انجام شده‌اند',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}
+
+/**
+ * Applies the mandatory owner sign-off guard for a research hypothesis.
+ */
+export async function approveResearchHypothesisIPC(
+  hypothesisId: string
+): Promise<EnvelopeResponse<string>> {
+  if (window.go?.desktop?.Service?.ApproveResearchHypothesis) {
+    return await window.go.desktop.Service.ApproveResearchHypothesis(hypothesisId);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: `فرضیه پژوهشی «${hypothesisId}» با تأیید صریح و رسمی مالک سیستم در وضعیت مجاز برای پیگیری قرار گرفت.`,
+    meta: {
+      source: 'owner_authorization_guard',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}

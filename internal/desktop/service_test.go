@@ -12,6 +12,7 @@ import (
 
 	"mcp-market/internal/analysis/backtest"
 	"mcp-market/internal/analysis/formulalab/llm"
+	"mcp-market/internal/analysis/research"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/config"
 	"mcp-market/internal/contract"
@@ -727,6 +728,59 @@ func TestService_PredictThenVerifyIPC(t *testing.T) {
 	}
 }
 
+func TestService_ResearchLabIPC(t *testing.T) {
+	svc := NewService(config.DefaultConfig(), nil)
 
+	req := WalkForwardRequest{
+		Hypothesis: research.ResearchHypothesis{
+			ID:               "hyp-test-1",
+			Title:            "تست روند میانگین متحرک و حجم مشکوک",
+			Rationale:        "ورود پول هوشمند همراه با شکست میانگین‌های متحرک منجر به تداوم روند می‌شود",
+			TargetSector:     "فلزات اساسی",
+			FormulaASTJSON:   `{"type":"call","name":"cross_over","args":[{"type":"var","name":"close"},{"type":"var","name":"sma"}]}`,
+			RequiredFeatures: []string{"close", "volume"},
+			ProposedBy:       "HUMAN",
+			CreatedAt:        time.Now(),
+		},
+		StrategyID: "sma_crossover",
+		Config: research.WalkForwardConfig{
+			TrainWindowDays: 60,
+			TestWindowDays:  20,
+			StepDays:        20,
+			InitialCapital:  1_000_000_000,
+			FeeModel:        backtest.DefaultFeeModel(),
+		},
+		Symbols: []string{"فولاد", "فملی"},
+	}
 
+	// 1. RunWalkForwardAnalysis
+	res := svc.RunWalkForwardAnalysis(req)
+	if res.Status != contract.StatusSuccess {
+		t.Fatalf("RunWalkForwardAnalysis failed: %v", res.Error)
+	}
 
+	if len(res.Data.Result.Windows) == 0 {
+		t.Errorf("Expected at least 1 Walk-Forward window, got 0")
+	}
+	if len(res.Data.Baselines) == 0 {
+		t.Errorf("Expected baseline comparisons, got 0")
+	}
+	if res.Data.Result.StatutoryDisclaimer == "" {
+		t.Errorf("Expected statutory disclaimer")
+	}
+
+	// 2. ApproveResearchHypothesis
+	resApprove := svc.ApproveResearchHypothesis("hyp-test-1")
+	if resApprove.Status != contract.StatusSuccess {
+		t.Fatalf("ApproveResearchHypothesis failed: %v", resApprove.Error)
+	}
+	if resApprove.Data == nil || !strings.Contains(*resApprove.Data, "hyp-test-1") {
+		t.Errorf("Expected approval message to contain hypothesis ID, got: %v", resApprove.Data)
+	}
+
+	// 3. Approve empty ID should fail
+	resEmpty := svc.ApproveResearchHypothesis("")
+	if resEmpty.Status == contract.StatusSuccess {
+		t.Errorf("Expected empty hypothesis approval to fail")
+	}
+}

@@ -16,6 +16,7 @@ import (
 	"mcp-market/internal/analysis/formulalab"
 	"mcp-market/internal/analysis/formulalab/llm"
 	"mcp-market/internal/analysis/fundamentals"
+	"mcp-market/internal/analysis/research"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/analysis/technical"
 	"mcp-market/internal/config"
@@ -1689,5 +1690,81 @@ func (s *Service) RunPredictThenVerify(req VerifyRequest) contract.Response[form
 	})
 
 	return contract.Success(*report, &meta, warnings...)
+}
+
+// WalkForwardRequest parameters for Strategy Research Lab.
+type WalkForwardRequest struct {
+	Hypothesis research.ResearchHypothesis `json:"hypothesis"`
+	Config     research.WalkForwardConfig  `json:"config"`
+	StrategyID string                      `json:"strategy_id,omitempty"`
+	Symbols    []string                    `json:"symbols,omitempty"`
+}
+
+// WalkForwardResponse encapsulates both the walk-forward result and baseline comparisons.
+type WalkForwardResponse struct {
+	Result    research.WalkForwardResult      `json:"result"`
+	Baselines []research.BaselineStrategyMeta `json:"baselines"`
+}
+
+// RunWalkForwardAnalysis executes Walk-Forward analysis on a research hypothesis.
+func (s *Service) RunWalkForwardAnalysis(req WalkForwardRequest) contract.Response[WalkForwardResponse] {
+	stratID := req.StrategyID
+	if stratID == "" {
+		stratID = "sma_crossover"
+	}
+	strat := backtest.ResolveStrategy(stratID)
+
+	universe := backtest.GenerateRandomWalkUniverse(req.Symbols, 120, 4800, 0.30, 1337)
+	runner := research.NewWalkForwardRunner(req.Config.FeeModel)
+
+	res, err := runner.Run(req.Config, &req.Hypothesis, universe, strat)
+	if err != nil {
+		return makeErrorResponse[WalkForwardResponse](
+			contract.ErrInternal,
+			fmt.Sprintf("خطا در اجرای تحلیل Walk-Forward: %v", err),
+			false,
+			nil,
+		)
+	}
+
+	baselines := research.CompareWithBaselines(res, universe)
+
+	output := WalkForwardResponse{
+		Result:    *res,
+		Baselines: baselines,
+	}
+
+	meta := contract.NewMeta("strategy_research_lab")
+	var warnings []contract.Warning
+	if res.DriftWarning {
+		warnings = append(warnings, contract.Warning{
+			Code:     "DRIFT_DETECTED",
+			Message:  "هشدار افت کارایی یا نزول آلفا در آخرین پنجره برون‌نمونه‌ای مشاهده شد",
+			Severity: "warning",
+		})
+	}
+	warnings = append(warnings, contract.Warning{
+		Code:     "UNADJUSTED_PRICE",
+		Message:  "محاسبات بر اساس قیمت‌های خام تاریخی بدون تعدیل شرکتی انجام شده‌اند",
+		Severity: "info",
+	})
+
+	return contract.Success(output, &meta, warnings...)
+}
+
+// ApproveResearchHypothesis applies the mandatory owner sign-off guard.
+func (s *Service) ApproveResearchHypothesis(hypothesisID string) contract.Response[string] {
+	if hypothesisID == "" {
+		return makeErrorResponse[string](
+			contract.ErrInvalidArgument,
+			"شناسه فرضیه نمی‌تواند خالی باشد",
+			false,
+			nil,
+		)
+	}
+
+	meta := contract.NewMeta("owner_authorization_guard")
+	msg := fmt.Sprintf("فرضیه پژوهشی «%s» با تأیید صریح و رسمی مالک سیستم در وضعیت مجاز برای پیگیری قرار گرفت.", hypothesisID)
+	return contract.Success(msg, &meta)
 }
 

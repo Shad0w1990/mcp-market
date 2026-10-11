@@ -763,4 +763,74 @@ export interface VerifyRequest {
   seed?: number;
 }
 
+export interface ResearchHypothesis {
+  id: string;
+  title: string;
+  rationale: string;
+  target_sector: string;
+  required_features: string[];
+  formula_ast_json: string;
+  parameters?: Record<string, number>;
+  proposed_by: string;
+  created_at: string;
+  owner_approved: boolean;
+  approved_at?: string;
+}
 
+export interface WalkForwardConfig {
+  train_window_days: number;
+  test_window_days: number;
+  step_days: number;
+  initial_capital: number;
+  fee_model: FeeModel;
+}
+
+export interface WalkForwardWindowResult {
+  window_index: number;
+  train_start: string;
+  train_end: string;
+  test_start: string;
+  test_end: string;
+  train_cagr: number;
+  train_sharpe: number;
+  train_max_dd: number;
+  test_cagr: number;
+  test_sharpe: number;
+  test_max_dd: number;
+  degradation_pct: number;
+}
+
+export interface WalkForwardResult {
+  hypothesis_id: string;
+  hypothesis_title: string;
+  windows: WalkForwardWindowResult[];
+  overall_train_sharpe: number;
+  overall_test_sharpe: number;
+  efficiency_ratio: number;
+  stability_score: number;
+  overfitting_risk: string; // "LOW" | "MEDIUM" | "HIGH"
+  drift_warning: boolean;
+  statutory_disclaimer: string;
+}
+
+export interface BaselineStrategyMeta {
+  id: string;
+  name: string;
+  description: string;
+  test_cagr: number;
+  test_sharpe: number;
+  test_max_dd: number;
+  is_negative_control: boolean;
+}
+
+export interface WalkForwardRequest {
+  hypothesis: ResearchHypothesis;
+  strategy_id: string;
+  config: WalkForwardConfig;
+  symbols?: string[];
+}
+
+export interface WalkForwardResponse {
+  result: WalkForwardResult;
+  baselines: BaselineStrategyMeta[];
+}
