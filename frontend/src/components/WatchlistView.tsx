@@ -9,7 +9,11 @@ import {
 } from '../services/wailsBridge';
 import { Watchlist, WatchlistItemData } from '../types/envelope';
 
-export const WatchlistView: React.FC = () => {
+interface WatchlistViewProps {
+  onSelectSymbol?: (symbol: string) => void;
+}
+
+export const WatchlistView: React.FC<WatchlistViewProps> = ({ onSelectSymbol }) => {
   const [watchlists, setWatchlists] = useState<Watchlist[]>([]);
   const [selectedId, setSelectedId] = useState<string>('default');
   const [items, setItems] = useState<WatchlistItemData[]>([]);
@@ -392,7 +396,16 @@ export const WatchlistView: React.FC = () => {
 
                 return (
                   <tr key={item.symbol}>
-                    <td className="symbol-cell" style={{ fontWeight: 700 }}>
+                    <td
+                      className="symbol-cell"
+                      style={{
+                        fontWeight: 700,
+                        cursor: onSelectSymbol ? 'pointer' : 'default',
+                        textDecoration: onSelectSymbol ? 'underline' : 'none',
+                      }}
+                      onClick={() => onSelectSymbol && onSelectSymbol(item.symbol)}
+                      title={onSelectSymbol ? 'مشاهده شناسنامه و تابلوی نماد' : undefined}
+                    >
                       {item.symbol}
                     </td>
                     <td style={{ color: 'var(--text-secondary)', maxWidth: '160px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>

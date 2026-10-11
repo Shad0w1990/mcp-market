@@ -221,3 +221,93 @@ func TestService_SearchAndManageFormulas(t *testing.T) {
 	}
 }
 
+func TestService_GetSymbolDetails(t *testing.T) {
+	// 1. Validation test on empty symbol
+	svcNil := NewService(config.DefaultConfig(), nil)
+	resEmpty := svcNil.GetSymbolDetails("   ")
+	if resEmpty.Status != contract.StatusError || resEmpty.Error.Code != contract.ErrInvalidArgument {
+		t.Errorf("Expected INVALID_ARGUMENT on empty symbol, got %v", resEmpty.Error)
+	}
+
+	// 2. Nil client test
+	resNilClient := svcNil.GetSymbolDetails("فولاد")
+	if resNilClient.Status != contract.StatusError || resNilClient.Error.Code != contract.ErrInternal {
+		t.Errorf("Expected INTERNAL error on nil client, got %v", resNilClient.Error)
+	}
+
+	// 3. Mock TSETMC server test
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/Instrument/GetInstrumentSearch/فولاد":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"instrumentSearch":[{"insCode":"46348559193224090","lVal18AFC":"فولاد","lVal30":"فولاد مبارکه اصفهان"}]}`))
+		case r.URL.Path == "/api/Instrument/GetInstrumentInfo/46348559193224090":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"instrumentInfo":{"insCode":"46348559193224090","lVal18AFC":"فولاد","lVal30":"فولاد مبارکه اصفهان","zTitad":1000000000,"baseVol":1000}}`))
+		case r.URL.Path == "/api/ClosingPrice/GetClosingPriceInfo/46348559193224090":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"closingPriceInfo":{"pClosing":5180,"pDrCotVal":5200,"priceYesterday":5090,"qTotTran5J":45000000,"qTotCap":234000000000,"instrumentState":{"cEtavalTitle":"مجاز"}}}`))
+		case r.URL.Path == "/api/BestLimits/46348559193224090":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"bestLimits":[{"number":1,"qTitMeDem":50000,"pMeDem":5190,"zOrdMeDem":15,"qTitMeOf":30000,"pMeOf":5200,"zOrdMeOf":8}]}`))
+		case r.URL.Path == "/api/ClientType/GetClientType/46348559193224090/1/0":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"clientType":{"buy_I_Volume":25000000,"buy_CountI":1200,"sell_I_Volume":20000000,"sell_CountI":1500}}`))
+		case r.URL.Path == "/api/ClosingPrice/GetClosingPriceDailyList/46348559193224090/30":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"closingPriceDailyList":[{"dEven":20261011,"pClosing":5180,"pDrCotVal":5200,"priceYesterday":5090,"priceFirst":5150,"priceMin":5100,"priceMax":5250}]}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"not found"}`))
+		}
+	}))
+	defer server.Close()
+
+	opts := tsetmc.DefaultClientOptions()
+	opts.BaseURL = server.URL
+	opts.RequestTimeout = 2 * time.Second
+	client := tsetmc.NewClient(opts)
+
+	svc := NewService(config.DefaultConfig(), client)
+	res := svc.GetSymbolDetails("فولاد")
+
+	if res.Status != contract.StatusSuccess {
+		t.Fatalf("Expected status success, got %v (error: %v)", res.Status, res.Error)
+	}
+	if res.Data == nil {
+		t.Fatal("Expected non-nil SymbolDetailsData")
+	}
+	if res.Data.Symbol != "فولاد" {
+		t.Errorf("Expected symbol 'فولاد', got %q", res.Data.Symbol)
+	}
+	if res.Data.InsCode != "46348559193224090" {
+		t.Errorf("Expected ins_code '46348559193224090', got %q", res.Data.InsCode)
+	}
+	if res.Data.Price == nil || res.Data.Price.ClosingPrice != 5180 {
+		t.Errorf("Expected closing price 5180, got %v", res.Data.Price)
+	}
+	if res.Data.OrderBook == nil || len(res.Data.OrderBook.Bids) == 0 {
+		t.Errorf("Expected order book bids, got %v", res.Data.OrderBook)
+	}
+	if res.Data.ClientType == nil {
+		t.Errorf("Expected client type data")
+	}
+	if len(res.Data.History) == 0 {
+		t.Errorf("Expected daily history records")
+	}
+
+	// Verify UNADJUSTED_PRICE warning is present
+	foundWarning := false
+	for _, w := range res.Warnings {
+		if w.Code == "UNADJUSTED_PRICE" {
+			foundWarning = true
+			break
+		}
+	}
+	if !foundWarning {
+		t.Errorf("Expected UNADJUSTED_PRICE warning in response")
+	}
+}
+
+

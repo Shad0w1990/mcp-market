@@ -37,6 +37,17 @@ type FundamentalsSummary struct {
 	Ratios         fundamentals.FinancialRatios `json:"ratios"`
 }
 
+// SymbolDetailsData represents comprehensive instrument profile, market depth, and history.
+type SymbolDetailsData struct {
+	Symbol     string                      `json:"symbol"`
+	InsCode    string                      `json:"ins_code"`
+	Info       *tsetmc.SymbolInfoOutput    `json:"info,omitempty"`
+	Price      *tsetmc.SymbolPriceOutput   `json:"price,omitempty"`
+	OrderBook  *tsetmc.OrderBookOutput     `json:"order_book,omitempty"`
+	ClientType *tsetmc.ClientTypeOutput    `json:"client_type,omitempty"`
+	History    []tsetmc.HistoryDailyRecord `json:"history,omitempty"`
+}
+
 // Service provides the desktop IPC bridge bound to Wails.
 // It directly interfaces with existing internal providers, config, and contracts.
 type Service struct {
@@ -559,6 +570,98 @@ func (s *Service) GetWatchlistItems(id string) contract.Response[[]WatchlistItem
 	meta.Calendar = "shamsi"
 	meta.Timezone = "Asia/Tehran"
 	return contract.Success(items, &meta)
+}
+
+// GetSymbolDetails provides a unified snapshot of instrument identity, live quote, order book, money flow, and daily history.
+func (s *Service) GetSymbolDetails(symbol string) contract.Response[SymbolDetailsData] {
+	trimmed := strings.TrimSpace(symbol)
+	if trimmed == "" {
+		return makeErrorResponse[SymbolDetailsData](
+			contract.ErrInvalidArgument,
+			"نماد یا شناسه ورودی نمی‌تواند خالی باشد (Symbol or ins_code must not be empty)",
+			false,
+			map[string]any{"symbol": symbol},
+		)
+	}
+
+	if s.tsetmcClient == nil {
+		return makeErrorResponse[SymbolDetailsData](
+			contract.ErrInternal,
+			"کلاینت ارائه‌دهنده بازار راه‌اندازی نشده است (TSETMC client not initialized)",
+			false,
+			nil,
+		)
+	}
+
+	s.mu.RLock()
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	ctx, cancel := context.WithTimeout(parentCtx, 15*time.Second)
+	defer cancel()
+
+	// 1. Resolve InsCode
+	insCode, err := s.tsetmcClient.ResolveInsCode(ctx, trimmed)
+	if err != nil {
+		return makeErrorResponse[SymbolDetailsData](
+			contract.ErrNotFound,
+			fmt.Sprintf("شناسه نماد «%s» یافت نشد: %v", trimmed, err),
+			false,
+			map[string]any{"symbol": trimmed},
+		)
+	}
+
+	data := SymbolDetailsData{
+		Symbol:  trimmed,
+		InsCode: insCode,
+	}
+
+	// 2. Fetch Info
+	if info, err := s.tsetmcClient.GetSymbolInfo(ctx, insCode); err == nil && info != nil {
+		data.Info = info
+		if info.Identity.Symbol != "" {
+			data.Symbol = info.Identity.Symbol
+		}
+	}
+
+	// 3. Fetch Price
+	if price, err := s.tsetmcClient.GetSymbolPrice(ctx, insCode); err == nil && price != nil {
+		data.Price = price
+	}
+
+	// 4. Fetch OrderBook
+	if ob, err := s.tsetmcClient.GetSymbolOrderBook(ctx, insCode); err == nil && ob != nil {
+		data.OrderBook = ob
+	}
+
+	// 5. Fetch ClientType
+	if ct, err := s.tsetmcClient.GetSymbolClientType(ctx, insCode); err == nil && ct != nil {
+		data.ClientType = ct
+	}
+
+	// 6. Fetch History (last 30 trading days)
+	if hist, err := s.tsetmcClient.GetSymbolHistory(ctx, insCode, 30); err == nil && hist != nil {
+		data.History = hist.Records
+	}
+
+	meta := contract.NewMeta("tsetmc.com")
+	meta.Calendar = "solar_hijri"
+	meta.Timezone = "Asia/Tehran"
+	meta.Units["ins_code"] = "string_numeric_id"
+	meta.Units["price"] = "IRR"
+
+	return contract.Success(
+		data,
+		&meta,
+		contract.Warning{
+			Code:     "UNADJUSTED_PRICE",
+			Message:  "قیمت‌ها و تاریخچه معاملاتی بدون تعدیل شرکتی هستند",
+			Severity: "info",
+		},
+	)
 }
 
 func ptrFloat(v float64) *float64 {

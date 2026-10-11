@@ -6,6 +6,7 @@ import {
   HealthData,
   ManagedFormula,
   SearchSymbolsOutput,
+  SymbolDetailsData,
   Watchlist,
   WatchlistItemData,
 } from '../types/envelope';
@@ -30,6 +31,7 @@ declare global {
           AddSymbolToWatchlist: (id: string, symbol: string) => Promise<EnvelopeResponse<Watchlist>>;
           RemoveSymbolFromWatchlist: (id: string, symbol: string) => Promise<EnvelopeResponse<Watchlist>>;
           GetWatchlistItems: (id: string) => Promise<EnvelopeResponse<WatchlistItemData[]>>;
+          GetSymbolDetails: (symbol: string) => Promise<EnvelopeResponse<SymbolDetailsData>>;
         };
       };
     };
@@ -531,3 +533,187 @@ export async function fetchWatchlistItems(id: string): Promise<EnvelopeResponse<
     error: null,
   };
 }
+
+/**
+ * Fetches comprehensive instrument profile, live quote, order book, money flow, and daily history.
+ */
+export async function fetchSymbolDetailsIPC(symbol: string): Promise<EnvelopeResponse<SymbolDetailsData>> {
+  if (window.go?.desktop?.Service?.GetSymbolDetails) {
+    return await window.go.desktop.Service.GetSymbolDetails(symbol);
+  }
+
+  // Standalone dev preview
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      symbol,
+      ins_code: '46348559193224090',
+      info: {
+        identity: {
+          ins_code: '46348559193224090',
+          symbol,
+          company_name: 'فولاد مبارکه اصفهان',
+          english_name: 'Mobarakeh Steel Co.',
+          isin: 'IRO1FOLD0001',
+          sector_code: '27',
+          sector_name: 'فلزات اساسی',
+          market_flow: 'بورس اوراق بهادار تهران',
+          market_board: 'بازار اول (تابلوی اصلی)',
+        },
+        market_parameters: {
+          base_volume: 1,
+          total_shares: 800000000000,
+          permitted_min_price: 4950,
+          permitted_max_price: 5460,
+        },
+        fundamental_indicators: {
+          eps: 550,
+          eps_raw: '550',
+          sector_pe: 7.8,
+          psr: 2.1,
+        },
+        price_limits_history: {
+          week_min_price: 5010,
+          week_max_price: 5350,
+          year_min_price: 4200,
+          year_max_price: 6800,
+        },
+      },
+      price: {
+        ins_code: '46348559193224090',
+        symbol,
+        is_adjusted: false,
+        closing_price: 5180,
+        last_trade_price: 5200,
+        yesterday_price: 5090,
+        first_price: 5120,
+        price_change: 110,
+        price_change_percent: 2.16,
+        closing_price_change: 90,
+        closing_price_change_percent: 1.77,
+        day_min_price: 5100,
+        day_max_price: 5250,
+        trade_volume: 45000000,
+        trade_value: 234000000000,
+        trade_count: 8520,
+        symbol_state: 'مجاز',
+        symbol_state_code: 'A',
+        is_halted: false,
+        last_trade_time: '12:29:45',
+      },
+      order_book: {
+        ins_code: '46348559193224090',
+        symbol,
+        depth: 5,
+        has_orders: true,
+        bids: [
+          { level: 1, order_count: 24, volume: 850000, price: 5190 },
+          { level: 2, order_count: 18, volume: 620000, price: 5180 },
+          { level: 3, order_count: 12, volume: 450000, price: 5170 },
+          { level: 4, order_count: 9, volume: 380000, price: 5160 },
+          { level: 5, order_count: 31, volume: 1200000, price: 5150 },
+        ],
+        asks: [
+          { level: 1, order_count: 15, volume: 420000, price: 5200 },
+          { level: 2, order_count: 22, volume: 780000, price: 5210 },
+          { level: 3, order_count: 14, volume: 510000, price: 5220 },
+          { level: 4, order_count: 8, volume: 290000, price: 5230 },
+          { level: 5, order_count: 45, volume: 1650000, price: 5240 },
+        ],
+      },
+      client_type: {
+        ins_code: '46348559193224090',
+        symbol,
+        individual: {
+          buy_volume: 28500000,
+          buy_count: 1420,
+          sell_volume: 19800000,
+          sell_count: 1350,
+          net_volume: 8700000,
+          per_capita_buy: 20070,
+          per_capita_sell: 14666,
+        },
+        institutional: {
+          buy_volume: 16500000,
+          buy_count: 12,
+          sell_volume: 25200000,
+          sell_count: 18,
+          net_volume: -8700000,
+          per_capita_buy: null,
+          per_capita_sell: null,
+        },
+        buyer_power_ratio: 1.37,
+        ownership_flow: 'legal_to_real',
+      },
+      history: [
+        {
+          date_shamsi: '1405/07/20',
+          date_gregorian: '2026-10-11',
+          date_raw: 20261011,
+          closing_price: 5180,
+          last_trade_price: 5200,
+          first_price: 5120,
+          yesterday_price: 5090,
+          min_price: 5100,
+          max_price: 5250,
+          price_change: 110,
+          price_change_percent: 2.16,
+          trade_count: 8520,
+          trade_volume: 45000000,
+          trade_value: 234000000000,
+        },
+        {
+          date_shamsi: '1405/07/19',
+          date_gregorian: '2026-10-10',
+          date_raw: 20261010,
+          closing_price: 5090,
+          last_trade_price: 5080,
+          first_price: 5050,
+          yesterday_price: 5040,
+          min_price: 5020,
+          max_price: 5110,
+          price_change: 40,
+          price_change_percent: 0.79,
+          trade_count: 6240,
+          trade_volume: 32000000,
+          trade_value: 162880000000,
+        },
+        {
+          date_shamsi: '1405/07/16',
+          date_gregorian: '2026-10-07',
+          date_raw: 20261007,
+          closing_price: 5040,
+          last_trade_price: 5030,
+          first_price: 5000,
+          yesterday_price: 4980,
+          min_price: 4970,
+          max_price: 5060,
+          price_change: 50,
+          price_change_percent: 1.0,
+          trade_count: 5800,
+          trade_volume: 29000000,
+          trade_value: 145500000000,
+        },
+      ],
+    },
+    meta: {
+      source: 'tsetmc.com',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: { ins_code: 'string_numeric_id', price: 'IRR' },
+    },
+    warnings: [
+      {
+        code: 'UNADJUSTED_PRICE',
+        message: 'قیمت‌ها و تاریخچه معاملاتی بدون تعدیل شرکتی هستند',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}
+

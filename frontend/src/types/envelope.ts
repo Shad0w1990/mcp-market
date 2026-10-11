@@ -208,4 +208,122 @@ export interface WatchlistItemData {
   error_message?: string;
 }
 
+export interface OrderBookLevel {
+  level: number;
+  order_count: number;
+  volume: number;
+  price: number;
+}
+
+export interface OrderBookData {
+  ins_code: string;
+  symbol: string;
+  depth: number;
+  has_orders: boolean;
+  bids: OrderBookLevel[];
+  asks: OrderBookLevel[];
+}
+
+export interface ClientTypeBreakdown {
+  buy_volume: number;
+  buy_count: number;
+  sell_volume: number;
+  sell_count: number;
+  net_volume: number;
+  per_capita_buy?: number | null;
+  per_capita_sell?: number | null;
+}
+
+export interface ClientTypeData {
+  ins_code: string;
+  symbol: string;
+  individual: ClientTypeBreakdown;
+  institutional: ClientTypeBreakdown;
+  buyer_power_ratio?: number | null;
+  ownership_flow?: string | null;
+}
+
+export interface HistoryDailyRecord {
+  date_shamsi: string;
+  date_gregorian: string;
+  date_raw: number;
+  closing_price: number;
+  last_trade_price: number;
+  first_price?: number | null;
+  yesterday_price: number;
+  min_price?: number | null;
+  max_price?: number | null;
+  price_change: number;
+  price_change_percent: number;
+  trade_count: number;
+  trade_volume: number;
+  trade_value: number;
+}
+
+export interface SymbolPriceData {
+  ins_code: string;
+  symbol: string;
+  is_adjusted: boolean;
+  closing_price: number;
+  last_trade_price: number;
+  yesterday_price: number;
+  first_price?: number | null;
+  price_change: number;
+  price_change_percent: number;
+  closing_price_change: number;
+  closing_price_change_percent: number;
+  day_min_price?: number | null;
+  day_max_price?: number | null;
+  trade_volume: number;
+  trade_value: number;
+  trade_count: number;
+  symbol_state: string;
+  symbol_state_code?: string;
+  is_halted: boolean;
+  last_trade_time?: string | null;
+}
+
+export interface SymbolInfoData {
+  identity: {
+    ins_code: string;
+    symbol: string;
+    company_name: string;
+    english_name?: string | null;
+    isin?: string | null;
+    sector_code?: string | null;
+    sector_name?: string | null;
+    market_flow: string;
+    market_board: string;
+  };
+  market_parameters: {
+    base_volume: number;
+    total_shares?: number | null;
+    permitted_min_price?: number | null;
+    permitted_max_price?: number | null;
+  };
+  fundamental_indicators?: {
+    eps?: number | null;
+    eps_raw?: string | null;
+    sector_pe?: number | null;
+    psr?: number | null;
+  };
+  price_limits_history?: {
+    week_min_price?: number | null;
+    week_max_price?: number | null;
+    year_min_price?: number | null;
+    year_max_price?: number | null;
+  };
+}
+
+export interface SymbolDetailsData {
+  symbol: string;
+  ins_code: string;
+  info?: SymbolInfoData | null;
+  price?: SymbolPriceData | null;
+  order_book?: OrderBookData | null;
+  client_type?: ClientTypeData | null;
+  history?: HistoryDailyRecord[] | null;
+}
+
+
 

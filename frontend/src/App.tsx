@@ -3,17 +3,24 @@ import { FeatureLibrary } from './components/FeatureLibrary';
 import { FormulaLab } from './components/FormulaLab';
 import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
+import { SymbolDetailView } from './components/SymbolDetailView';
 import { SymbolSearch } from './components/SymbolSearch';
 import { WatchlistView } from './components/WatchlistView';
 import { fetchHealth } from './services/wailsBridge';
 import { EnvelopeResponse, HealthData } from './types/envelope';
 
-type ActiveTab = 'overview' | 'watchlist' | 'formulalab' | 'features' | 'fundamentals';
+type ActiveTab = 'overview' | 'watchlist' | 'symboldetail' | 'formulalab' | 'features' | 'fundamentals';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [selectedSymbol, setSelectedSymbol] = useState<string>('فولاد');
   const [health, setHealth] = useState<EnvelopeResponse<HealthData> | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(false);
+
+  const handleSelectSymbol = (sym: string) => {
+    setSelectedSymbol(sym);
+    setActiveTab('symboldetail');
+  };
 
   const loadHealth = async () => {
     setLoadingHealth(true);
@@ -75,6 +82,12 @@ export const App: React.FC = () => {
           📋 دیده‌بان‌های بازار (Watchlist)
         </button>
         <button
+          className={`btn ${activeTab === 'symboldetail' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('symboldetail')}
+        >
+          🔍 صفحه نماد ({selectedSymbol || 'انتخابی'})
+        </button>
+        <button
           className={`btn ${activeTab === 'formulalab' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('formulalab')}
         >
@@ -104,10 +117,16 @@ export const App: React.FC = () => {
         {activeTab === 'overview' && (
           <>
             <HealthCard health={health} loading={loadingHealth} onRefresh={loadHealth} />
-            <SymbolSearch />
+            <SymbolSearch onSelectSymbol={handleSelectSymbol} />
           </>
         )}
-        {activeTab === 'watchlist' && <WatchlistView />}
+        {activeTab === 'watchlist' && <WatchlistView onSelectSymbol={handleSelectSymbol} />}
+        {activeTab === 'symboldetail' && (
+          <SymbolDetailView
+            initialSymbol={selectedSymbol || 'فولاد'}
+            onBack={() => setActiveTab('watchlist')}
+          />
+        )}
         {activeTab === 'formulalab' && <FormulaLab />}
         {activeTab === 'features' && <FeatureLibrary />}
         {activeTab === 'fundamentals' && <FundamentalsView />}

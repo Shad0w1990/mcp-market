@@ -4,7 +4,11 @@ import { searchSymbolsIPC } from '../services/wailsBridge';
 import { formatInsCode } from '../utils/format';
 import { WarningsBanner } from './WarningsBanner';
 
-export const SymbolSearch: React.FC = () => {
+interface SymbolSearchProps {
+  onSelectSymbol?: (symbol: string) => void;
+}
+
+export const SymbolSearch: React.FC<SymbolSearchProps> = ({ onSelectSymbol }) => {
   const [query, setQuery] = useState('فولاد');
   const [loading, setLoading] = useState(false);
   const [response, setResponse] = useState<EnvelopeResponse<SearchSymbolsOutput> | null>(null);
@@ -117,7 +121,17 @@ export const SymbolSearch: React.FC = () => {
                 <tbody>
                   {results.map((item, idx) => (
                     <tr key={`${item.ins_code}-${idx}`}>
-                      <td className="symbol-cell">{item.symbol || ' — '}</td>
+                      <td
+                        className="symbol-cell"
+                        style={{
+                          cursor: onSelectSymbol ? 'pointer' : 'default',
+                          textDecoration: onSelectSymbol ? 'underline' : 'none',
+                        }}
+                        onClick={() => onSelectSymbol && item.symbol && onSelectSymbol(item.symbol)}
+                        title={onSelectSymbol ? 'مشاهده صفحه نماد' : undefined}
+                      >
+                        {item.symbol || ' — '}
+                      </td>
                       <td>{item.company_name || ' — '}</td>
                       <td className="monospace-cell">{formatInsCode(item.ins_code)}</td>
                       <td>{item.market_flow || ' — '}</td>
