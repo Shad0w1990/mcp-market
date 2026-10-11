@@ -784,3 +784,45 @@ func TestService_ResearchLabIPC(t *testing.T) {
 		t.Errorf("Expected empty hypothesis approval to fail")
 	}
 }
+
+func TestService_MacroIPC(t *testing.T) {
+	svc := NewService(config.DefaultConfig(), nil)
+
+	// 1. GetMacroSnapshot
+	resSnap := svc.GetMacroSnapshot()
+	if resSnap.Status != contract.StatusSuccess {
+		t.Fatalf("GetMacroSnapshot failed: %v", resSnap.Error)
+	}
+	if len(resSnap.Data.Indicators) == 0 {
+		t.Errorf("expected macro indicators, got 0")
+	}
+	if len(resSnap.Data.CandidateFeatureKeys) == 0 {
+		t.Errorf("expected candidate feature keys, got 0")
+	}
+	if resSnap.Data.StatutoryDisclaimer == "" {
+		t.Errorf("expected statutory disclaimer in snapshot")
+	}
+
+	// 2. GetMacroHistory success
+	resHist := svc.GetMacroHistory("USD_FREE", 15)
+	if resHist.Status != contract.StatusSuccess {
+		t.Fatalf("GetMacroHistory failed: %v", resHist.Error)
+	}
+	if resHist.Data.IndicatorID != "USD_FREE" {
+		t.Errorf("expected USD_FREE, got %s", resHist.Data.IndicatorID)
+	}
+	if len(resHist.Data.Points) != 15 {
+		t.Errorf("expected 15 points, got %d", len(resHist.Data.Points))
+	}
+
+	// 3. GetMacroHistory validation
+	resEmpty := svc.GetMacroHistory("", 10)
+	if resEmpty.Status == contract.StatusSuccess {
+		t.Errorf("expected empty indicator ID to fail")
+	}
+
+	resNotFound := svc.GetMacroHistory("NON_EXISTING", 10)
+	if resNotFound.Status == contract.StatusSuccess {
+		t.Errorf("expected non-existing indicator ID to fail")
+	}
+}

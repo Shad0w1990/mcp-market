@@ -834,3 +834,49 @@ export interface WalkForwardResponse {
   result: WalkForwardResult;
   baselines: BaselineStrategyMeta[];
 }
+
+export type MacroCategory =
+  | 'CURRENCY'
+  | 'GOLD'
+  | 'ENERGY'
+  | 'METALS'
+  | 'PETROCHEM'
+  | 'RATES'
+  | 'INFLATION';
+
+export interface MacroIndicator {
+  id: string;
+  name: string;
+  category: MacroCategory;
+  unit: string;
+  value: number;
+  previous_value: number;
+  change_pct: number;
+  published_at: string;
+  trading_session_effective: string;
+  source: string;
+  is_available: boolean;
+  is_stale: boolean;
+  feature_candidate_key: string;
+  notes?: string;
+}
+
+export interface MacroSeriesPoint {
+  date: string;
+  value: number;
+  change_pct: number;
+}
+
+export interface MacroSeries {
+  indicator_id: string;
+  name: string;
+  unit: string;
+  points: MacroSeriesPoint[];
+}
+
+export interface MacroSnapshot {
+  as_of: string;
+  indicators: MacroIndicator[];
+  candidate_feature_keys: string[];
+  statutory_disclaimer: string;
+}

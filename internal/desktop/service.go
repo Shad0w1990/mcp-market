@@ -16,6 +16,7 @@ import (
 	"mcp-market/internal/analysis/formulalab"
 	"mcp-market/internal/analysis/formulalab/llm"
 	"mcp-market/internal/analysis/fundamentals"
+	"mcp-market/internal/analysis/macro"
 	"mcp-market/internal/analysis/research"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/analysis/technical"
@@ -75,6 +76,7 @@ type Service struct {
 	presetStore      *screener.PresetStore
 	llmSettingsStore *llm.SettingsStore
 	llmAssistant     *llm.Assistant
+	macroProvider    macro.Provider
 }
 
 // NewService creates a new desktop service instance.
@@ -108,7 +110,15 @@ func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
 		presetStore:      pStore,
 		llmSettingsStore: llmStore,
 		llmAssistant:     llmAsst,
+		macroProvider:    macro.NewMemoryProvider(),
 	}
+}
+
+// SetMacroProvider allows injecting a custom or mock MacroProvider for testing.
+func (s *Service) SetMacroProvider(p macro.Provider) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.macroProvider = p
 }
 
 // SetLMStudioAssistant allows injecting a custom or mock Assistant for testing.
@@ -1768,3 +1778,82 @@ func (s *Service) ApproveResearchHypothesis(hypothesisID string) contract.Respon
 	return contract.Success(msg, &meta)
 }
 
+// GetMacroSnapshot returns the latest verified numerical macro indicators (P3 Level 1).
+func (s *Service) GetMacroSnapshot() contract.Response[macro.MacroSnapshot] {
+	s.mu.RLock()
+	provider := s.macroProvider
+	s.mu.RUnlock()
+
+	if provider == nil {
+		return makeErrorResponse[macro.MacroSnapshot](
+			contract.ErrDataUnavailable,
+			"سرویس شاخص‌های کلان عددی در دسترس نیست",
+			true,
+			nil,
+		)
+	}
+
+	snap, err := provider.GetSnapshot(context.Background())
+	if err != nil {
+		return makeErrorResponse[macro.MacroSnapshot](
+			contract.ErrInternal,
+			fmt.Sprintf("خطا در واکشی متغیرهای کلان: %v", err),
+			false,
+			nil,
+		)
+	}
+
+	meta := contract.NewMeta("macro_level1_indicators")
+	meta.Calendar = "shamsi"
+	meta.Timezone = "Asia/Tehran"
+
+	warnings := []contract.Warning{
+		{
+			Code:     "CANDIDATE_ONLY",
+			Message:  "متغیرهای کلان صرفاً ویژگی‌های کاندید بوده و بدون اثبات تجربی در آزمایشگاه وارد امتیازدهی نمی‌شوند",
+			Severity: "info",
+		},
+	}
+
+	return contract.Success(*snap, &meta, warnings...)
+}
+
+// GetMacroHistory returns chronological series points for a given macro indicator.
+func (s *Service) GetMacroHistory(indicatorID string, limit int) contract.Response[macro.MacroSeries] {
+	s.mu.RLock()
+	provider := s.macroProvider
+	s.mu.RUnlock()
+
+	if provider == nil {
+		return makeErrorResponse[macro.MacroSeries](
+			contract.ErrDataUnavailable,
+			"سرویس شاخص‌های کلان عددی در دسترس نیست",
+			true,
+			nil,
+		)
+	}
+
+	trimmed := strings.TrimSpace(indicatorID)
+	if trimmed == "" {
+		return makeErrorResponse[macro.MacroSeries](
+			contract.ErrInvalidArgument,
+			"شناسه شاخص کلان نمی‌تواند خالی باشد",
+			false,
+			nil,
+		)
+	}
+
+	series, err := provider.GetHistory(context.Background(), trimmed, limit)
+	if err != nil {
+		return makeErrorResponse[macro.MacroSeries](
+			contract.ErrNotFound,
+			err.Error(),
+			false,
+			nil,
+		)
+	}
+
+	meta := contract.NewMeta("macro_series_history")
+	meta.Calendar = "shamsi"
+	return contract.Success(*series, &meta)
+}

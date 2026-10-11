@@ -29,6 +29,8 @@ import {
   VerifyRequest,
   WalkForwardRequest,
   WalkForwardResponse,
+  MacroSnapshot,
+  MacroSeries,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -69,6 +71,8 @@ declare global {
           RunPredictThenVerify: (req: VerifyRequest) => Promise<EnvelopeResponse<SelfVerificationReport>>;
           RunWalkForwardAnalysis: (req: WalkForwardRequest) => Promise<EnvelopeResponse<WalkForwardResponse>>;
           ApproveResearchHypothesis: (hypothesisId: string) => Promise<EnvelopeResponse<string>>;
+          GetMacroSnapshot: () => Promise<EnvelopeResponse<MacroSnapshot>>;
+          GetMacroHistory: (indicatorId: string, limit?: number) => Promise<EnvelopeResponse<MacroSeries>>;
         };
       };
     };
@@ -2182,3 +2186,244 @@ export async function approveResearchHypothesisIPC(
     error: null,
   };
 }
+
+/**
+ * Fetches the verified macro numeric indicators snapshot (P3 Level 1).
+ */
+export async function fetchMacroSnapshotIPC(): Promise<EnvelopeResponse<MacroSnapshot>> {
+  if (window.go?.desktop?.Service?.GetMacroSnapshot) {
+    return await window.go.desktop.Service.GetMacroSnapshot();
+  }
+
+  // Realistic mock data for standalone Vite dev mode
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      as_of: new Date().toISOString(),
+      indicators: [
+        {
+          id: 'USD_FREE',
+          name: 'دلار آزاد (تهران)',
+          category: 'CURRENCY',
+          unit: 'ریال',
+          value: 615000,
+          previous_value: 612000,
+          change_pct: 0.49,
+          published_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+          trading_session_effective: 'SAME_DAY',
+          source: 'مرکز داده‌های ارزی بازار',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_usd_free_pct',
+          notes: 'نرخ معاملات نقدی فردوسی',
+        },
+        {
+          id: 'USD_NIMA',
+          name: 'حواله دلار نیما / مرکز مبادله',
+          category: 'CURRENCY',
+          unit: 'ریال',
+          value: 485000,
+          previous_value: 484200,
+          change_pct: 0.17,
+          published_at: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
+          trading_session_effective: 'SAME_DAY',
+          source: 'بانک مرکزی ج.ا.ا',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_usd_nima_pct',
+          notes: 'نرخ رسمی تخصیص کالاهای اساسی و صنایع',
+        },
+        {
+          id: 'BRENT_OIL',
+          name: 'نفت خام برنت جهانی',
+          category: 'ENERGY',
+          unit: 'دلار/بشکه',
+          value: 78.4,
+          previous_value: 77.1,
+          change_pct: 1.69,
+          published_at: new Date(Date.now() - 1 * 3600 * 1000).toISOString(),
+          trading_session_effective: 'NEXT_TRADING_SESSION',
+          source: 'ICE / Platts Benchmark',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_brent_oil_pct',
+          notes: 'شاخص جهانی مؤثر بر صنایع پتروپالایشی',
+        },
+        {
+          id: 'GOLD_OUNCE',
+          name: 'انس جهانی طلا',
+          category: 'GOLD',
+          unit: 'دلار/انس',
+          value: 2655.8,
+          previous_value: 2648.2,
+          change_pct: 0.29,
+          published_at: new Date(Date.now() - 1800 * 1000).toISOString(),
+          trading_session_effective: 'NEXT_TRADING_SESSION',
+          source: 'LBMA / COMEX',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_gold_ounce_pct',
+          notes: 'پشتوانه ارزش صندوق‌های طلای بورس کالا',
+        },
+        {
+          id: 'COIN_EMAMI',
+          name: 'سکه تمام بهار آزادی طرح جدید (امامی)',
+          category: 'GOLD',
+          unit: 'ریال',
+          value: 495000000,
+          previous_value: 491000000,
+          change_pct: 0.81,
+          published_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
+          trading_session_effective: 'SAME_DAY',
+          source: 'اتحادیه طلا و صرافان تهران',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_coin_emami_pct',
+          notes: 'شاخص حباب سکه و تقاضای احتیاطی نقدینگی',
+        },
+        {
+          id: 'COPPER_LME',
+          name: 'مس کاتد (بورس فلزات لندن LME)',
+          category: 'METALS',
+          unit: 'دلار/تن',
+          value: 9820,
+          previous_value: 9740,
+          change_pct: 0.82,
+          published_at: new Date(Date.now() - 5 * 3600 * 1000).toISOString(),
+          trading_session_effective: 'SAME_DAY',
+          source: 'London Metal Exchange',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_copper_lme_pct',
+          notes: 'متغیر اساسی قیمت‌گذاری فملی و صنایع وابسته',
+        },
+        {
+          id: 'UREA_GLOBAL',
+          name: 'اوره گرانول جهانی (خلیج فارس)',
+          category: 'PETROCHEM',
+          unit: 'دلار/تن',
+          value: 345,
+          previous_value: 342,
+          change_pct: 0.88,
+          published_at: new Date(Date.now() - 24 * 3600 * 1000).toISOString(),
+          trading_session_effective: 'SAME_DAY',
+          source: 'Fertecon / Argus',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_urea_global_pct',
+          notes: 'نرخ تسویه شرکت‌های اوره‌ساز پتروشیمی',
+        },
+        {
+          id: 'INTERBANK_RATE',
+          name: 'نرخ سود بین‌بانکی',
+          category: 'RATES',
+          unit: 'درصد سالانه',
+          value: 23.85,
+          previous_value: 23.78,
+          change_pct: 0.29,
+          published_at: new Date(Date.now() - 48 * 3600 * 1000).toISOString(),
+          trading_session_effective: 'SAME_DAY',
+          source: 'بانک مرکزی ج.ا.ا',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_interbank_rate',
+          notes: 'هزینه تأمین مالی بانک‌ها و رقیب بازدهی نقدی بورس',
+        },
+        {
+          id: 'INFLATION_CPI',
+          name: 'تورم نقطه به نقطه رسمی (CPI)',
+          category: 'INFLATION',
+          unit: 'درصد سالانه',
+          value: 31.9,
+          previous_value: 32.4,
+          change_pct: -1.54,
+          published_at: new Date(Date.now() - 120 * 3600 * 1000).toISOString(),
+          trading_session_effective: 'SAME_DAY',
+          source: 'مرکز آمار ایران',
+          is_available: true,
+          is_stale: false,
+          feature_candidate_key: 'macro_inflation_cpi',
+          notes: 'شاخص سنجش بازده واقعی دارایی‌ها در اقتصاد تورمی',
+        },
+      ],
+      candidate_feature_keys: [
+        'macro_usd_free_pct',
+        'macro_usd_nima_pct',
+        'macro_brent_oil_pct',
+        'macro_gold_ounce_pct',
+        'macro_coin_emami_pct',
+        'macro_copper_lme_pct',
+        'macro_urea_global_pct',
+        'macro_interbank_rate',
+        'macro_inflation_cpi',
+      ],
+      statutory_disclaimer:
+        'متغیرهای شاخص‌های کلان عددی (نرخ ارز، نفت، طلا، فلزات، بهره و تورم) صرفاً به عنوان ویژگی‌های کاندید (Candidate Features) در آزمایشگاه روش و بکتست ارائه شده و تا زمانی که اثربخشی آن‌ها در پنجره‌های آزمون برون‌نمونه‌ای به صورت مستقل اثبات نشده و توسط شخص کاربر صراحتاً تأیید نگردد، به هیچ‌وجه وارد امتیازدهی زنده سهام نخواهند شد.',
+    },
+    meta: {
+      source: 'macro_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [
+      {
+        code: 'CANDIDATE_ONLY',
+        message: 'متغیرهای کلان صرفاً ویژگی‌های کاندید بوده و وارد امتیازدهی مستقیم نمی‌شوند',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}
+
+/**
+ * Fetches chronological series points for a given macro indicator.
+ */
+export async function fetchMacroHistoryIPC(
+  indicatorId: string,
+  limit: number = 30
+): Promise<EnvelopeResponse<MacroSeries>> {
+  if (window.go?.desktop?.Service?.GetMacroHistory) {
+    return await window.go.desktop.Service.GetMacroHistory(indicatorId, limit);
+  }
+
+  // Generate mock series
+  const points = [];
+  const baseVal = indicatorId === 'USD_FREE' ? 615000 : indicatorId === 'BRENT_OIL' ? 78.4 : 100;
+  for (let i = limit; i >= 0; i--) {
+    const chg = ((i * 7) % 9 - 4) * 0.25;
+    points.push({
+      date: `1403/0${Math.floor(i / 10) + 7}/${(i % 28) + 1}`,
+      value: baseVal * (1.0 - i * 0.003 + chg * 0.01),
+      change_pct: chg,
+    });
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      indicator_id: indicatorId,
+      name: indicatorId,
+      unit: '',
+      points,
+    },
+    meta: {
+      source: 'macro_history_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+

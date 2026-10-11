@@ -6,6 +6,7 @@ import { FormulaLab } from './components/FormulaLab';
 import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
 import { LMStudioView } from './components/LMStudioView';
+import { MacroView } from './components/MacroView';
 import { ResearchLabView } from './components/ResearchLabView';
 import { ScreenerView } from './components/ScreenerView';
 import { SelfVerificationView } from './components/SelfVerificationView';
@@ -24,6 +25,7 @@ type ActiveTab =
   | 'screener'
   | 'backtest'
   | 'researchlab'
+  | 'macro'
   | 'selfverify'
   | 'codal'
   | 'lmstudio'
@@ -142,6 +144,12 @@ export const App: React.FC = () => {
           🔬 آزمایشگاه پژوهش (Research)
         </button>
         <button
+          className={`btn ${activeTab === 'macro' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('macro')}
+        >
+          🌐 متغیرهای کلان (Macro)
+        </button>
+        <button
           className={`btn ${activeTab === 'selfverify' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('selfverify')}
         >
@@ -214,6 +222,7 @@ export const App: React.FC = () => {
           <BacktestView onNavigateToSymbol={handleSelectSymbol} />
         )}
         {activeTab === 'researchlab' && <ResearchLabView />}
+        {activeTab === 'macro' && <MacroView />}
         {activeTab === 'selfverify' && <SelfVerificationView />}
         {activeTab === 'codal' && (
           <CodalView
