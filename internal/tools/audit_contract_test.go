@@ -486,3 +486,92 @@ func TestAudit_ErrorContractConsistency(t *testing.T) {
 		})
 	}
 }
+
+// TestContract_All15ToolsMetaCalendarEnum verifies that all 15 tools strictly return
+// a meta.calendar value belonging to the allowed enum set: {"gregorian", "solar_hijri"}.
+// No tool is allowed to return an empty string, null, or any undocumented calendar identifier.
+func TestContract_All15ToolsMetaCalendarEnum(t *testing.T) {
+	tsetmcClient, cleanupTsetmc := setupMockClient(t)
+	defer cleanupTsetmc()
+
+	codalClient, cleanupCodal := setupMockCodalClient(t)
+	defer cleanupCodal()
+
+	cfg := config.DefaultConfig()
+	startTime := time.Now().Add(-1 * time.Hour)
+
+	allowedCalendars := map[string]bool{
+		"gregorian":   true,
+		"solar_hijri": true,
+	}
+
+	all15Tools := []struct {
+		name    string
+		handler func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error)
+		args    map[string]any
+	}{
+		{"health_check", HealthCheckHandler(startTime), map[string]any{}},
+		{"get_server_info", ServerInfoHandler(cfg), map[string]any{}},
+		{"search_symbols", SearchSymbolsHandler(tsetmcClient), map[string]any{"query": "فولاد"}},
+		{"get_market_overview", MarketOverviewHandler(tsetmcClient), map[string]any{"market_id": 1}},
+		{"get_symbol_info", SymbolInfoHandler(tsetmcClient), map[string]any{"symbol_or_inscode": "35700344742885862"}},
+		{"get_symbol_price", SymbolPriceHandler(tsetmcClient), map[string]any{"symbol_or_inscode": "35700344742885862"}},
+		{"get_symbol_order_book", SymbolOrderBookHandler(tsetmcClient), map[string]any{"symbol_or_inscode": "35700344742885862"}},
+		{"get_symbol_client_type", SymbolClientTypeHandler(tsetmcClient), map[string]any{"symbol_or_inscode": "35700344742885862"}},
+		{"get_symbol_history", SymbolHistoryHandler(tsetmcClient), map[string]any{"symbol_or_inscode": "35700344742885862", "limit": 5}},
+		{"search_codal_disclosures", SearchCodalDisclosuresHandler(codalClient), map[string]any{"page_size": 5}},
+		{"get_codal_disclosure", GetCodalDisclosureHandler(codalClient), map[string]any{"tracing_no": 1605314}},
+		{"get_codal_financial_reports", GetCodalFinancialReportsHandler(codalClient), map[string]any{"symbol": "فولاد"}},
+		{"get_codal_announcement_summary", GetCodalAnnouncementSummaryHandler(codalClient), map[string]any{"tracing_no": 1605314}},
+		{"get_codal_company_reports", GetCodalCompanyReportsHandler(codalClient), map[string]any{"symbol": "فولاد"}},
+		{"analyze_symbol_technicals", AnalyzeSymbolTechnicalsHandler(tsetmcClient), map[string]any{"symbol_or_inscode": "35700344742885862", "limit": 40}},
+	}
+
+	if len(all15Tools) != 15 {
+		t.Fatalf("Expected exactly 15 tools, got %d", len(all15Tools))
+	}
+
+	ctx := context.Background()
+
+	for _, tt := range all15Tools {
+		t.Run(tt.name, func(t *testing.T) {
+			req := mcp.CallToolRequest{
+				Params: mcp.CallToolParams{
+					Name:      tt.name,
+					Arguments: tt.args,
+				},
+			}
+
+			res, err := tt.handler(ctx, req)
+			if err != nil {
+				t.Fatalf("[%s] handler error: %v", tt.name, err)
+			}
+			if len(res.Content) == 0 {
+				t.Fatalf("[%s] empty content", tt.name)
+			}
+
+			textContent, ok := res.Content[0].(mcp.TextContent)
+			if !ok {
+				t.Fatalf("[%s] content is not TextContent", tt.name)
+			}
+
+			var envelope struct {
+				Meta struct {
+					Calendar string `json:"calendar"`
+				} `json:"meta"`
+			}
+			if err := json.Unmarshal([]byte(textContent.Text), &envelope); err != nil {
+				t.Fatalf("[%s] failed to unmarshal envelope: %v", tt.name, err)
+			}
+
+			cal := envelope.Meta.Calendar
+			if cal == "" {
+				t.Errorf("[%s] meta.calendar is empty", tt.name)
+			}
+			if !allowedCalendars[cal] {
+				t.Errorf("[%s] meta.calendar %q is not in allowed enum {'gregorian', 'solar_hijri'}", tt.name, cal)
+			}
+		})
+	}
+}
+

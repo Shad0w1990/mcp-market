@@ -643,3 +643,100 @@ func TestCandleValidation_StrictIntegrity(t *testing.T) {
 		t.Errorf("expected error for missing date")
 	}
 }
+
+func TestCalculateVolumeAnalysis_Deterministic(t *testing.T) {
+	// 1. Period <= 0 error check
+	candles := []technical.Candle{
+		{Volume: 1000}, {Volume: 2000}, {Volume: 3000}, {Volume: 4000}, {Volume: 5000},
+	}
+	if _, err := technical.CalculateVolumeAnalysis(candles, 0); err == nil {
+		t.Errorf("expected error for period 0")
+	}
+
+	// 2. Insufficient data (period > len)
+	resShort, err := technical.CalculateVolumeAnalysis(candles[:2], 3)
+	if err != nil {
+		t.Fatalf("unexpected error for short data: %v", err)
+	}
+	if len(resShort) != 2 || resShort[0].AverageVolume != nil || resShort[1].AverageVolume != nil {
+		t.Errorf("expected warmup nil for insufficient volume data")
+	}
+
+	// 3. Exact deterministic math (period = 3)
+	res, err := technical.CalculateVolumeAnalysis(candles, 3)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(res) != 5 {
+		t.Fatalf("expected 5 results, got %d", len(res))
+	}
+
+	// Index 0, 1 warmup
+	if res[0].AverageVolume != nil || res[1].AverageVolume != nil {
+		t.Errorf("expected warmup indices to have nil AverageVolume")
+	}
+
+	// Index 2: (1000 + 2000 + 3000) / 3 = 2000.0, Ratio = 3000 / 2000 = 1.5
+	if res[2].AverageVolume == nil || math.Abs(*res[2].AverageVolume-2000.0) > 1e-12 {
+		t.Errorf("res[2].AverageVolume = %v, want 2000.0", res[2].AverageVolume)
+	}
+	if res[2].VolumeRatio == nil || math.Abs(*res[2].VolumeRatio-1.5) > 1e-12 {
+		t.Errorf("res[2].VolumeRatio = %v, want 1.5", res[2].VolumeRatio)
+	}
+
+	// Index 3: (2000 + 3000 + 4000) / 3 = 3000.0, Ratio = 4000 / 3000 = 4/3
+	if res[3].AverageVolume == nil || math.Abs(*res[3].AverageVolume-3000.0) > 1e-12 {
+		t.Errorf("res[3].AverageVolume = %v, want 3000.0", res[3].AverageVolume)
+	}
+	if res[3].VolumeRatio == nil || math.Abs(*res[3].VolumeRatio-(4.0/3.0)) > 1e-12 {
+		t.Errorf("res[3].VolumeRatio = %v, want %v", res[3].VolumeRatio, 4.0/3.0)
+	}
+
+	// Index 4: (3000 + 4000 + 5000) / 3 = 4000.0, Ratio = 5000 / 4000 = 1.25
+	if res[4].AverageVolume == nil || math.Abs(*res[4].AverageVolume-4000.0) > 1e-12 {
+		t.Errorf("res[4].AverageVolume = %v, want 4000.0", res[4].AverageVolume)
+	}
+	if res[4].VolumeRatio == nil || math.Abs(*res[4].VolumeRatio-1.25) > 1e-12 {
+		t.Errorf("res[4].VolumeRatio = %v, want 1.25", res[4].VolumeRatio)
+	}
+}
+
+func TestCalculatePriceChangePercent_EdgeCases(t *testing.T) {
+	// Empty input
+	empty := technical.CalculatePriceChangePercent(nil)
+	if len(empty) != 0 {
+		t.Errorf("expected empty result for nil input")
+	}
+
+	// Prices with standard changes, negative return, zero price guard
+	prices := []float64{100.0, 110.0, 99.0, 0.0, 50.0}
+	chgs := technical.CalculatePriceChangePercent(prices)
+	if len(chgs) != 5 {
+		t.Fatalf("expected 5 results, got %d", len(chgs))
+	}
+
+	// Index 0 is always nil (no prior bar)
+	if chgs[0] != nil {
+		t.Errorf("expected chgs[0] == nil")
+	}
+
+	// Index 1: (110 - 100) / 100 * 100 = +10.0%
+	if chgs[1] == nil || math.Abs(*chgs[1]-10.0) > 1e-12 {
+		t.Errorf("chgs[1] = %v, want 10.0", chgs[1])
+	}
+
+	// Index 2: (99 - 110) / 110 * 100 = -10.0%
+	if chgs[2] == nil || math.Abs(*chgs[2]-(-10.0)) > 1e-12 {
+		t.Errorf("chgs[2] = %v, want -10.0", chgs[2])
+	}
+
+	// Index 3: (0 - 99) / 99 * 100 = -100.0%
+	if chgs[3] == nil || math.Abs(*chgs[3]-(-100.0)) > 1e-12 {
+		t.Errorf("chgs[3] = %v, want -100.0", chgs[3])
+	}
+
+	// Index 4: prior price is 0.0 => division by zero guard must yield nil
+	if chgs[4] != nil {
+		t.Errorf("expected chgs[4] == nil when previous price is zero, got %v", *chgs[4])
+	}
+}

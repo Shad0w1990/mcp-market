@@ -84,7 +84,7 @@ type Meta struct {
 	AsOf        *string           `json:"as_of"`             // Upstream record time/date if provided, null if unknown
 	TradingDate *string           `json:"trading_date"`      // Calendar date of trading session, null if inapplicable
 	Timezone    string            `json:"timezone"`          // Primary timezone ("Asia/Tehran" or "UTC")
-	Calendar    string            `json:"calendar"`          // Calendar system ("solar_hijri", "gregorian", "hybrid")
+	Calendar    string            `json:"calendar"`          // Calendar system ("solar_hijri", "gregorian")
 	IsCached    bool              `json:"is_cached"`         // Whether data was served from cache
 	CacheAgeSec float64           `json:"cache_age_seconds"` // Age of cached data in seconds (0.0 if fresh)
 	IsStale     bool              `json:"is_stale"`          // Whether data exceeds standard TTL
@@ -110,7 +110,7 @@ func NewMeta(source string) Meta {
 		AsOf:        nil,
 		TradingDate: nil,
 		Timezone:    "Asia/Tehran",
-		Calendar:    "hybrid",
+		Calendar:    "gregorian",
 		IsCached:    false,
 		CacheAgeSec: 0,
 		IsStale:     false,

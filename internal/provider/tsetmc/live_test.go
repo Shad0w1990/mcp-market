@@ -94,4 +94,50 @@ func TestLive_TSETMC_Endpoints(t *testing.T) {
 			t.Errorf("Historical record has invalid fields: %+v", first)
 		}
 	})
+
+	// 5. Live History with limit=300: record count verification, sorting, deduplication & field completeness
+	t.Run("SymbolHistory_Foolad_300Limit", func(t *testing.T) {
+		time.Sleep(1 * time.Second) // Polite rate-limit delay
+		hist, err := client.GetSymbolHistory(ctx, "فولاد", 300)
+		if err != nil {
+			t.Fatalf("GetSymbolHistory limit=300 failed: %v", err)
+		}
+		count := len(hist.Records)
+		t.Logf("GetSymbolHistory('فولاد', limit=300) returned %d records", count)
+		if count == 0 {
+			t.Fatalf("Expected records > 0, got 0")
+		}
+
+		seenDates := make(map[string]bool)
+		for i, rec := range hist.Records {
+			// Field non-emptiness & sanity
+			if rec.ClosingPrice <= 0 {
+				t.Errorf("Record[%d] invalid ClosingPrice: %f", i, rec.ClosingPrice)
+			}
+			if rec.TradeVolume < 0 {
+				t.Errorf("Record[%d] negative TradeVolume: %d", i, rec.TradeVolume)
+			}
+			if rec.DateGregorian == "" {
+				t.Errorf("Record[%d] empty DateGregorian", i)
+			}
+			if rec.DateShamsi == "" {
+				t.Errorf("Record[%d] empty DateShamsi", i)
+			}
+
+			// Deduplication
+			if seenDates[rec.DateGregorian] {
+				t.Errorf("Duplicate date found in history: %s at index %d", rec.DateGregorian, i)
+			}
+			seenDates[rec.DateGregorian] = true
+
+			// Sorting verification (descending by date)
+			if i > 0 {
+				prevDate := hist.Records[i-1].DateGregorian
+				if prevDate <= rec.DateGregorian {
+					t.Errorf("Dates not sorted strictly descending: prev=%s, curr=%s at index %d", prevDate, rec.DateGregorian, i)
+				}
+			}
+		}
+	})
 }
+
