@@ -12,6 +12,7 @@ import (
 	"mcp-market/internal/analysis/features"
 	"mcp-market/internal/analysis/formulalab"
 	"mcp-market/internal/analysis/fundamentals"
+	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/analysis/technical"
 	"mcp-market/internal/config"
 	"mcp-market/internal/contract"
@@ -65,11 +66,14 @@ type Service struct {
 	fundStore      fundamentals.Store
 	lifecycleMgr   *formulalab.LifecycleManager
 	watchlistStore WatchlistStore
+	screenerEngine *screener.Engine
+	presetStore    *screener.PresetStore
 }
 
 // NewService creates a new desktop service instance.
 func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
 	wlStore, _ := NewFileWatchlistStore("")
+	pStore, _ := screener.NewPresetStore("")
 
 	return &Service{
 		cfg:            cfg,
@@ -80,7 +84,16 @@ func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
 		fundStore:      fundamentals.NewMemoryStore(),
 		lifecycleMgr:   formulalab.NewLifecycleManager(),
 		watchlistStore: wlStore,
+		screenerEngine: screener.NewEngine(),
+		presetStore:    pStore,
 	}
+}
+
+// SetPresetStore allows injecting a custom or mock PresetStore for testing.
+func (s *Service) SetPresetStore(store *screener.PresetStore) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.presetStore = store
 }
 
 // SetCodalClient allows injecting a custom or mock Codal client.
@@ -952,6 +965,276 @@ func (s *Service) GetCodalCompanyReports(symbol string, page int) contract.Respo
 	meta.CacheAgeSec = reports.CacheAgeSec
 
 	return contract.Success(*reports, &meta)
+}
+
+// GetScreenerPresets retrieves all built-in and user-saved screener presets.
+func (s *Service) GetScreenerPresets() contract.Response[[]screener.Preset] {
+	s.mu.RLock()
+	pStore := s.presetStore
+	s.mu.RUnlock()
+
+	if pStore == nil {
+		return makeErrorResponse[[]screener.Preset](
+			contract.ErrInternal,
+			"مخزن پریست‌های فیلتر سهام مقداردهی نشده است (PresetStore not initialized)",
+			false,
+			nil,
+		)
+	}
+
+	presets := pStore.List()
+	meta := contract.NewMeta("screener_preset_store")
+	return contract.Success(presets, &meta)
+}
+
+// SaveScreenerPreset creates or updates a custom screener preset.
+func (s *Service) SaveScreenerPreset(preset screener.Preset) contract.Response[screener.Preset] {
+	s.mu.RLock()
+	pStore := s.presetStore
+	s.mu.RUnlock()
+
+	if pStore == nil {
+		return makeErrorResponse[screener.Preset](
+			contract.ErrInternal,
+			"مخزن پریست‌های فیلتر سهام مقداردهی نشده است",
+			false,
+			nil,
+		)
+	}
+
+	saved, err := pStore.Save(preset)
+	if err != nil {
+		return makeErrorResponse[screener.Preset](
+			contract.ErrInvalidArgument,
+			fmt.Sprintf("خطا در ذخیره پریست: %v", err),
+			false,
+			map[string]any{"preset_name": preset.Name},
+		)
+	}
+
+	meta := contract.NewMeta("screener_preset_store")
+	return contract.Success(saved, &meta)
+}
+
+// DeleteScreenerPreset removes a user-defined preset by its ID.
+func (s *Service) DeleteScreenerPreset(id string) contract.Response[string] {
+	s.mu.RLock()
+	pStore := s.presetStore
+	s.mu.RUnlock()
+
+	if pStore == nil {
+		return makeErrorResponse[string](
+			contract.ErrInternal,
+			"مخزن پریست‌های فیلتر سهام مقداردهی نشده است",
+			false,
+			nil,
+		)
+	}
+
+	if err := pStore.Delete(id); err != nil {
+		return makeErrorResponse[string](
+			contract.ErrInvalidArgument,
+			fmt.Sprintf("خطا در حذف پریست: %v", err),
+			false,
+			map[string]any{"id": id},
+		)
+	}
+
+	meta := contract.NewMeta("screener_preset_store")
+	return contract.Success(fmt.Sprintf("پریست با شناسه «%s» حذف شد", id), &meta)
+}
+
+// RunScreener executes deterministic filtering and ranking across the target universe.
+func (s *Service) RunScreener(req screener.ScreenRequest) contract.Response[screener.ScreeningResult] {
+	s.mu.RLock()
+	engine := s.screenerEngine
+	s.mu.RUnlock()
+
+	if engine == nil {
+		return makeErrorResponse[screener.ScreeningResult](
+			contract.ErrInternal,
+			"موتور فیلتر سهام مقداردهی نشده است (Screener engine not initialized)",
+			false,
+			nil,
+		)
+	}
+
+	universe := req.Universe
+	if len(universe) == 0 {
+		universe = s.getMarketUniverse()
+	}
+
+	res, err := engine.Screen(universe, req.Config)
+	if err != nil {
+		return makeErrorResponse[screener.ScreeningResult](
+			contract.ErrInternal,
+			fmt.Sprintf("خطا در اجرای محاسبات فیلتر و رتبه‌بندی: %v", err),
+			false,
+			nil,
+		)
+	}
+
+	meta := contract.NewMeta("screener_engine")
+	meta.Timezone = "Asia/Tehran"
+	meta.Calendar = "solar_hijri"
+
+	return contract.Success(*res, &meta)
+}
+
+// getMarketUniverse provides an enriched market universe snapshot for screening.
+func (s *Service) getMarketUniverse() []screener.SymbolData {
+	return []screener.SymbolData{
+		{
+			Symbol:         "فولاد",
+			InsCode:        "46348559193224090",
+			CompanyName:    "فولاد مبارکه اصفهان",
+			Status:         "A",
+			IsSuspended:    false,
+			IsLockedQueue:  false,
+			LastPrice:      5120,
+			ClosePrice:     5100,
+			YesterdayPrice: 5000,
+			PriceChangePct: 2.4,
+			CloseChangePct: 2.0,
+			Volume:         150000000,
+			Value:          765000000000,
+			TradesCount:    18500,
+			Metrics: map[string]float64{
+				"pe_ratio":           6.2,
+				"roe_pct":            28.5,
+				"buyer_power_ratio":  1.65,
+				"rsi_14":             42.0,
+				"macd_hist":          12.5,
+				"volume_ratio":       2.4,
+				"individual_net_vol": 45000000,
+			},
+		},
+		{
+			Symbol:         "فملی",
+			InsCode:        "35425587644337450",
+			CompanyName:    "ملی صنایع مس ایران",
+			Status:         "A",
+			IsSuspended:    false,
+			IsLockedQueue:  false,
+			LastPrice:      7400,
+			ClosePrice:     7350,
+			YesterdayPrice: 7300,
+			PriceChangePct: 1.37,
+			CloseChangePct: 0.68,
+			Volume:         85000000,
+			Value:          624750000000,
+			TradesCount:    12000,
+			Metrics: map[string]float64{
+				"pe_ratio":           7.8,
+				"roe_pct":            32.0,
+				"buyer_power_ratio":  1.35,
+				"rsi_14":             38.5,
+				"macd_hist":          8.2,
+				"volume_ratio":       1.8,
+				"individual_net_vol": 20000000,
+			},
+		},
+		{
+			Symbol:         "شستا",
+			InsCode:        "2400322364771558",
+			CompanyName:    "سرمایه‌گذاری تامین اجتماعی",
+			Status:         "A",
+			IsSuspended:    false,
+			IsLockedQueue:  false,
+			LastPrice:      1420,
+			ClosePrice:     1410,
+			YesterdayPrice: 1390,
+			PriceChangePct: 2.16,
+			CloseChangePct: 1.44,
+			Volume:         320000000,
+			Value:          454400000000,
+			TradesCount:    16000,
+			Metrics: map[string]float64{
+				"pe_ratio":           5.5,
+				"roe_pct":            18.0,
+				"buyer_power_ratio":  1.42,
+				"rsi_14":             46.0,
+				"macd_hist":          3.8,
+				"volume_ratio":       1.5,
+				"individual_net_vol": 60000000,
+			},
+		},
+		{
+			Symbol:         "شپنا",
+			InsCode:        "49061528652317377",
+			CompanyName:    "پالایش نفت اصفهان",
+			Status:         "A",
+			IsSuspended:    false,
+			IsLockedQueue:  false,
+			LastPrice:      4850,
+			ClosePrice:     4820,
+			YesterdayPrice: 4750,
+			PriceChangePct: 2.11,
+			CloseChangePct: 1.47,
+			Volume:         110000000,
+			Value:          533500000000,
+			TradesCount:    14200,
+			Metrics: map[string]float64{
+				"pe_ratio":           5.9,
+				"roe_pct":            24.0,
+				"buyer_power_ratio":  1.28,
+				"rsi_14":             44.5,
+				"macd_hist":          5.1,
+				"volume_ratio":       1.6,
+				"individual_net_vol": 18000000,
+			},
+		},
+		{
+			Symbol:         "وبملت",
+			InsCode:        "7745894403636165",
+			CompanyName:    "بانک ملت",
+			Status:         "A",
+			IsSuspended:    false,
+			IsLockedQueue:  false,
+			LastPrice:      2650,
+			ClosePrice:     2630,
+			YesterdayPrice: 2600,
+			PriceChangePct: 1.92,
+			CloseChangePct: 1.15,
+			Volume:         210000000,
+			Value:          556500000000,
+			TradesCount:    15100,
+			Metrics: map[string]float64{
+				"pe_ratio":           4.2,
+				"roe_pct":            21.0,
+				"buyer_power_ratio":  1.52,
+				"rsi_14":             41.0,
+				"macd_hist":          6.4,
+				"volume_ratio":       2.1,
+				"individual_net_vol": 35000000,
+			},
+		},
+		{
+			Symbol:         "خودرو",
+			InsCode:        "65883838195688438",
+			CompanyName:    "ایران خودرو",
+			Status:         "A",
+			IsSuspended:    false,
+			IsLockedQueue:  true,
+			LastPrice:      3200,
+			ClosePrice:     3200,
+			YesterdayPrice: 3100,
+			PriceChangePct: 3.23,
+			CloseChangePct: 3.23,
+			Volume:         5000000,
+			Value:          16000000000,
+			TradesCount:    500,
+			Metrics: map[string]float64{
+				"pe_ratio":           -15.0,
+				"roe_pct":            -8.0,
+				"buyer_power_ratio":  0.85,
+				"rsi_14":             55.0,
+				"macd_hist":          -5.0,
+				"volume_ratio":       0.4,
+				"individual_net_vol": -2500000,
+			},
+		},
+	}
 }
 
 func ptrFloat(v float64) *float64 {

@@ -491,3 +491,84 @@ export interface CodalCompanyReportsResult {
   from_cache?: boolean;
   cache_age_seconds?: number;
 }
+
+export type ScreenerOperator = 'gt' | 'gte' | 'lt' | 'lte' | 'eq' | 'neq' | 'between';
+
+export interface FilterCriterion {
+  field: string;
+  operator: ScreenerOperator;
+  value: number;
+  value2?: number;
+  string_value?: string;
+}
+
+export interface RankingFactor {
+  field: string;
+  weight: number;
+  higher_is_better: boolean;
+}
+
+export interface ScreenerConfig {
+  name: string;
+  description?: string;
+  filters: FilterCriterion[];
+  ranking: RankingFactor[];
+  exclude_suspended: boolean;
+  exclude_locked_queues: boolean;
+  min_trade_value: number;
+}
+
+export interface ScreenerPreset {
+  id: string;
+  name: string;
+  description: string;
+  config: ScreenerConfig;
+  is_builtin: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FactorScoreDetail {
+  field: string;
+  raw_value: number;
+  normalized: number;
+  weight: number;
+  weighted_score: number;
+  higher_is_better: boolean;
+}
+
+export interface RankedSymbol {
+  rank: number;
+  symbol: string;
+  ins_code: string;
+  company_name: string;
+  status: string;
+  last_price: number;
+  price_change_pct: number;
+  trade_value: number;
+  composite_score: number;
+  factor_scores: Record<string, FactorScoreDetail>;
+  raw_metrics: Record<string, number>;
+}
+
+export interface ExcludedSymbol {
+  symbol: string;
+  company_name?: string;
+  reasons: string[];
+}
+
+export interface ScreeningResult {
+  timestamp: string;
+  total_universe_count: number;
+  passed_count: number;
+  excluded_count: number;
+  results: RankedSymbol[];
+  excluded: ExcludedSymbol[];
+  config_used: ScreenerConfig;
+  statutory_disclaimer: string;
+}
+
+export interface ScreenRequest {
+  config: ScreenerConfig;
+  universe?: any[];
+}

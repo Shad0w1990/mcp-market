@@ -5,10 +5,12 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
 
+	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/config"
 	"mcp-market/internal/contract"
 	"mcp-market/internal/provider/codal"
@@ -465,6 +467,87 @@ func TestService_CodalIPC(t *testing.T) {
 	}
 	if resRep.Data == nil || len(resRep.Data.Disclosures) != 2 {
 		t.Errorf("Expected 2 company reports, got %v", resRep.Data)
+	}
+}
+
+func TestService_ScreenerIPC(t *testing.T) {
+	tempDir, err := os.MkdirTemp("", "desktop_screener_test_*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	pStore, err := screener.NewPresetStore(tempDir)
+	if err != nil {
+		t.Fatalf("failed to init PresetStore: %v", err)
+	}
+
+	svc := NewService(config.DefaultConfig(), nil)
+	svc.SetPresetStore(pStore)
+
+	// 1. GetScreenerPresets
+	resPresets := svc.GetScreenerPresets()
+	if resPresets.Status != contract.StatusSuccess {
+		t.Fatalf("GetScreenerPresets failed: %v", resPresets.Error)
+	}
+	if resPresets.Data == nil || len(*resPresets.Data) < 4 {
+		t.Errorf("Expected at least 4 built-in presets, got %v", resPresets.Data)
+	}
+
+	// 2. SaveScreenerPreset
+	customPreset := screener.Preset{
+		Name:        "پریست آزمایشی",
+		Description: "توضیحات تست",
+		Config: screener.ScreenerConfig{
+			Name: "فیلتر P/E",
+			Filters: []screener.FilterCriterion{
+				{Field: "pe_ratio", Operator: screener.OpLT, Value: 10.0},
+			},
+		},
+	}
+	resSave := svc.SaveScreenerPreset(customPreset)
+	if resSave.Status != contract.StatusSuccess {
+		t.Fatalf("SaveScreenerPreset failed: %v", resSave.Error)
+	}
+	if resSave.Data.ID == "" {
+		t.Errorf("Expected generated ID for saved preset")
+	}
+
+	// 3. RunScreener (using default market universe)
+	req := screener.ScreenRequest{
+		Config: screener.ScreenerConfig{
+			Name:             "فیلتر P/E و قدرت خریدار",
+			ExcludeSuspended: true,
+			Filters: []screener.FilterCriterion{
+				{Field: "pe_ratio", Operator: screener.OpGT, Value: 0.0},
+				{Field: "buyer_power_ratio", Operator: screener.OpGTE, Value: 1.2},
+			},
+			Ranking: []screener.RankingFactor{
+				{Field: "buyer_power_ratio", Weight: 2.0, HigherIsBetter: true},
+				{Field: "pe_ratio", Weight: 1.0, HigherIsBetter: false},
+			},
+		},
+	}
+
+	resScreen := svc.RunScreener(req)
+	if resScreen.Status != contract.StatusSuccess {
+		t.Fatalf("RunScreener failed: %v", resScreen.Error)
+	}
+	if resScreen.Data.PassedCount == 0 {
+		t.Errorf("Expected at least 1 passed symbol, got 0")
+	}
+	if len(resScreen.Data.Results) == 0 {
+		t.Errorf("Expected ranked results")
+	}
+	top := resScreen.Data.Results[0]
+	if top.Rank != 1 || top.CompositeScore <= 0 {
+		t.Errorf("Invalid top ranked symbol: %+v", top)
+	}
+
+	// 4. DeleteScreenerPreset
+	resDelete := svc.DeleteScreenerPreset(resSave.Data.ID)
+	if resDelete.Status != contract.StatusSuccess {
+		t.Fatalf("DeleteScreenerPreset failed: %v", resDelete.Error)
 	}
 }
 

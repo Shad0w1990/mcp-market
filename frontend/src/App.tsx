@@ -4,6 +4,7 @@ import { FeatureLibrary } from './components/FeatureLibrary';
 import { FormulaLab } from './components/FormulaLab';
 import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
+import { ScreenerView } from './components/ScreenerView';
 import { SymbolDetailView } from './components/SymbolDetailView';
 import { SymbolSearch } from './components/SymbolSearch';
 import { TechnicalAnalysisView } from './components/TechnicalAnalysisView';
@@ -16,6 +17,7 @@ type ActiveTab =
   | 'watchlist'
   | 'symboldetail'
   | 'technical'
+  | 'screener'
   | 'codal'
   | 'formulalab'
   | 'features'
@@ -114,6 +116,12 @@ export const App: React.FC = () => {
           📈 تحلیل تکنیکال (Technical)
         </button>
         <button
+          className={`btn ${activeTab === 'screener' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('screener')}
+        >
+          🎯 فیلتر و رتبه‌بندی (Screener)
+        </button>
+        <button
           className={`btn ${activeTab === 'codal' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('codal')}
         >
@@ -166,6 +174,9 @@ export const App: React.FC = () => {
             initialSymbol={selectedSymbol || 'فولاد'}
             onNavigateToSymbol={handleSelectSymbol}
           />
+        )}
+        {activeTab === 'screener' && (
+          <ScreenerView onNavigateToSymbol={handleSelectSymbol} />
         )}
         {activeTab === 'codal' && (
           <CodalView

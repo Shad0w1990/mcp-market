@@ -10,6 +10,9 @@ import {
   HealthData,
   IndicatorConfig,
   ManagedFormula,
+  ScreenRequest,
+  ScreenerPreset,
+  ScreeningResult,
   SearchSymbolsOutput,
   SymbolDetailsData,
   TechnicalAnalysisResult,
@@ -42,6 +45,10 @@ declare global {
           SearchCodal: (params: CodalSearchParams) => Promise<EnvelopeResponse<CodalSearchResult>>;
           GetCodalAnnouncement: (tracingNo: number) => Promise<EnvelopeResponse<CodalAnnouncementSummary>>;
           GetCodalCompanyReports: (symbol: string, page?: number) => Promise<EnvelopeResponse<CodalCompanyReportsResult>>;
+          GetScreenerPresets: () => Promise<EnvelopeResponse<ScreenerPreset[]>>;
+          SaveScreenerPreset: (preset: ScreenerPreset) => Promise<EnvelopeResponse<ScreenerPreset>>;
+          DeleteScreenerPreset: (id: string) => Promise<EnvelopeResponse<string>>;
+          RunScreener: (req: ScreenRequest) => Promise<EnvelopeResponse<ScreeningResult>>;
         };
       };
     };
@@ -1099,6 +1106,394 @@ export async function fetchCodalCompanyReportsIPC(
     },
     meta: {
       source: 'codal_provider_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Retrieves all screener presets (built-in and custom).
+ */
+export async function fetchScreenerPresetsIPC(): Promise<EnvelopeResponse<ScreenerPreset[]>> {
+  if (window.go?.desktop?.Service?.GetScreenerPresets) {
+    return await window.go.desktop.Service.GetScreenerPresets();
+  }
+
+  // Vite dev fallback
+  const samplePresets: ScreenerPreset[] = [
+    {
+      id: 'builtin_buyer_power_liquidity',
+      name: 'قدرت خریدار حقیقی و نقدشوندگی بالا',
+      description: 'فیلتر نمادهای دارای سرانه خرید حقیقی قوی همراه با ارزش معاملات قابل توجه و وضعیت معاملاتی فعال',
+      is_builtin: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      config: {
+        name: 'قدرت خریدار حقیقی و نقدشوندگی بالا',
+        description: 'سرانه خرید حقیقی بالای ۱.۲ و ارزش معاملات حداقل ۵۰ میلیارد ریال',
+        exclude_suspended: true,
+        exclude_locked_queues: true,
+        min_trade_value: 50000000000,
+        filters: [{ field: 'buyer_power_ratio', operator: 'gte', value: 1.2 }],
+        ranking: [
+          { field: 'buyer_power_ratio', weight: 2.0, higher_is_better: true },
+          { field: 'value', weight: 1.0, higher_is_better: true },
+        ],
+      },
+    },
+    {
+      id: 'builtin_value_roe',
+      name: 'ارزش‌محور (Value & ROE): P/E معقول و کیفیت بازدهی بالا',
+      description: 'انتخاب شرکت‌های سودده با نسبت قیمت به درآمد پایین و بازده حقوق صاحبان سهام (ROE) بالا',
+      is_builtin: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      config: {
+        name: 'ارزش‌محور (P/E پایین و ROE بالا)',
+        description: 'P/E بین ۱ تا ۱۰ و بازده حقوق صاحبان سهام حداقل ۱۵٪',
+        exclude_suspended: true,
+        exclude_locked_queues: false,
+        min_trade_value: 10000000000,
+        filters: [
+          { field: 'pe_ratio', operator: 'between', value: 1.0, value2: 10.0 },
+          { field: 'roe_pct', operator: 'gte', value: 15.0 },
+        ],
+        ranking: [
+          { field: 'roe_pct', weight: 2.0, higher_is_better: true },
+          { field: 'pe_ratio', weight: 1.5, higher_is_better: false },
+        ],
+      },
+    },
+    {
+      id: 'builtin_momentum_reversal',
+      name: 'برگشت نوسان: RSI در کف اشباع فروش و هیستوگرام MACD مثبت',
+      description: 'شناسایی نمادهای محدوده کف حمایتی با آغاز واگرایی مثبت و تغییر جهت هیستوگرام',
+      is_builtin: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      config: {
+        name: 'برگشت نوسان (RSI اشباع فروش و MACD مثبت)',
+        description: 'RSI بین ۲۰ تا ۴۵ و هیستوگرام MACD مثبت',
+        exclude_suspended: true,
+        exclude_locked_queues: false,
+        min_trade_value: 15000000000,
+        filters: [
+          { field: 'rsi_14', operator: 'between', value: 20.0, value2: 45.0 },
+          { field: 'macd_hist', operator: 'gt', value: 0.0 },
+        ],
+        ranking: [
+          { field: 'macd_hist', weight: 1.5, higher_is_better: true },
+          { field: 'volume_ratio', weight: 1.0, higher_is_better: true },
+        ],
+      },
+    },
+    {
+      id: 'builtin_volume_spike',
+      name: 'حجم مشکوک و ورود پول حقیقی',
+      description: 'حجم معاملات بیش از ۲ برابر میانگین ماهانه همراه با خالص خرید مثبت سهامداران حقیقی',
+      is_builtin: true,
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+      config: {
+        name: 'حجم مشکوک و ورود پول حقیقی',
+        description: 'نسبت حجم به میانگین حداقل ۲.۰ و خالص خرید حقیقی مثبت',
+        exclude_suspended: true,
+        exclude_locked_queues: true,
+        min_trade_value: 30000000000,
+        filters: [
+          { field: 'volume_ratio', operator: 'gte', value: 2.0 },
+          { field: 'individual_net_vol', operator: 'gt', value: 0.0 },
+        ],
+        ranking: [
+          { field: 'volume_ratio', weight: 2.0, higher_is_better: true },
+          { field: 'individual_net_vol', weight: 1.5, higher_is_better: true },
+        ],
+      },
+    },
+  ];
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: samplePresets,
+    meta: {
+      source: 'screener_preset_store_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Saves a new or updated custom preset.
+ */
+export async function saveScreenerPresetIPC(
+  preset: ScreenerPreset
+): Promise<EnvelopeResponse<ScreenerPreset>> {
+  if (window.go?.desktop?.Service?.SaveScreenerPreset) {
+    return await window.go.desktop.Service.SaveScreenerPreset(preset);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      ...preset,
+      id: preset.id || `preset_${Date.now()}`,
+      is_builtin: false,
+      updated_at: new Date().toISOString(),
+    },
+    meta: {
+      source: 'screener_preset_store_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Deletes a custom preset by ID.
+ */
+export async function deleteScreenerPresetIPC(id: string): Promise<EnvelopeResponse<string>> {
+  if (window.go?.desktop?.Service?.DeleteScreenerPreset) {
+    return await window.go.desktop.Service.DeleteScreenerPreset(id);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: `پریست با شناسه «${id}» با موفقیت حذف گردید`,
+    meta: {
+      source: 'screener_preset_store_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Runs deterministic screening and multi-factor ranking.
+ */
+export async function runScreenerIPC(
+  req: ScreenRequest
+): Promise<EnvelopeResponse<ScreeningResult>> {
+  if (window.go?.desktop?.Service?.RunScreener) {
+    return await window.go.desktop.Service.RunScreener(req);
+  }
+
+  // Vite dev fallback
+  const sampleRanked = [
+    {
+      rank: 1,
+      symbol: 'فولاد',
+      ins_code: '46348559193224090',
+      company_name: 'فولاد مبارکه اصفهان',
+      status: 'A',
+      last_price: 5120,
+      price_change_pct: 2.4,
+      trade_value: 765000000000,
+      composite_score: 0.925,
+      factor_scores: {
+        buyer_power_ratio: {
+          field: 'buyer_power_ratio',
+          raw_value: 1.65,
+          normalized: 1.0,
+          weight: 2.0,
+          weighted_score: 2.0,
+          higher_is_better: true,
+        },
+        value: {
+          field: 'value',
+          raw_value: 765000000000,
+          normalized: 0.95,
+          weight: 1.0,
+          weighted_score: 0.95,
+          higher_is_better: true,
+        },
+      },
+      raw_metrics: {
+        last_price: 5120,
+        pe_ratio: 6.2,
+        roe_pct: 28.5,
+        buyer_power_ratio: 1.65,
+        rsi_14: 42.0,
+        macd_hist: 12.5,
+        volume_ratio: 2.4,
+        value: 765000000000,
+      },
+    },
+    {
+      rank: 2,
+      symbol: 'وبملت',
+      ins_code: '7745894403636165',
+      company_name: 'بانک ملت',
+      status: 'A',
+      last_price: 2650,
+      price_change_pct: 1.92,
+      trade_value: 556500000000,
+      composite_score: 0.815,
+      factor_scores: {
+        buyer_power_ratio: {
+          field: 'buyer_power_ratio',
+          raw_value: 1.52,
+          normalized: 0.82,
+          weight: 2.0,
+          weighted_score: 1.64,
+          higher_is_better: true,
+        },
+        value: {
+          field: 'value',
+          raw_value: 556500000000,
+          normalized: 0.72,
+          weight: 1.0,
+          weighted_score: 0.72,
+          higher_is_better: true,
+        },
+      },
+      raw_metrics: {
+        last_price: 2650,
+        pe_ratio: 4.2,
+        roe_pct: 21.0,
+        buyer_power_ratio: 1.52,
+        rsi_14: 41.0,
+        macd_hist: 6.4,
+        volume_ratio: 2.1,
+        value: 556500000000,
+      },
+    },
+    {
+      rank: 3,
+      symbol: 'فملی',
+      ins_code: '35425587644337450',
+      company_name: 'ملی صنایع مس ایران',
+      status: 'A',
+      last_price: 7400,
+      price_change_pct: 1.37,
+      trade_value: 624750000000,
+      composite_score: 0.76,
+      factor_scores: {
+        buyer_power_ratio: {
+          field: 'buyer_power_ratio',
+          raw_value: 1.35,
+          normalized: 0.68,
+          weight: 2.0,
+          weighted_score: 1.36,
+          higher_is_better: true,
+        },
+        value: {
+          field: 'value',
+          raw_value: 624750000000,
+          normalized: 0.81,
+          weight: 1.0,
+          weighted_score: 0.81,
+          higher_is_better: true,
+        },
+      },
+      raw_metrics: {
+        last_price: 7400,
+        pe_ratio: 7.8,
+        roe_pct: 32.0,
+        buyer_power_ratio: 1.35,
+        rsi_14: 38.5,
+        macd_hist: 8.2,
+        volume_ratio: 1.8,
+        value: 624750000000,
+      },
+    },
+    {
+      rank: 4,
+      symbol: 'شپنا',
+      ins_code: '49061528652317377',
+      company_name: 'پالایش نفت اصفهان',
+      status: 'A',
+      last_price: 4850,
+      price_change_pct: 2.11,
+      trade_value: 533500000000,
+      composite_score: 0.69,
+      factor_scores: {
+        buyer_power_ratio: {
+          field: 'buyer_power_ratio',
+          raw_value: 1.28,
+          normalized: 0.58,
+          weight: 2.0,
+          weighted_score: 1.16,
+          higher_is_better: true,
+        },
+        value: {
+          field: 'value',
+          raw_value: 533500000000,
+          normalized: 0.69,
+          weight: 1.0,
+          weighted_score: 0.69,
+          higher_is_better: true,
+        },
+      },
+      raw_metrics: {
+        last_price: 4850,
+        pe_ratio: 5.9,
+        roe_pct: 24.0,
+        buyer_power_ratio: 1.28,
+        rsi_14: 44.5,
+        macd_hist: 5.1,
+        volume_ratio: 1.6,
+        value: 533500000000,
+      },
+    },
+  ];
+
+  const sampleExcluded = [
+    {
+      symbol: 'خودرو',
+      company_name: 'ایران خودرو',
+      reasons: [
+        'نماد دارای صف قفل خرید یا فروش فاقد حجم معامله است',
+        'ارزش معاملات کمتر از حداقل آستانه تعیین‌شده است',
+        'معیار buyer_power_ratio (مقدار: ۰.۸۵) شرط gte ۱.۲ را ارضا نکرد',
+      ],
+    },
+  ];
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      timestamp: new Date().toISOString(),
+      total_universe_count: 5,
+      passed_count: sampleRanked.length,
+      excluded_count: sampleExcluded.length,
+      results: sampleRanked,
+      excluded: sampleExcluded,
+      config_used: req.config,
+      statutory_disclaimer:
+        'کلیه محاسبات غربالگری و رتبه‌بندی صرفاً تحلیلی، گذشته‌نگر و بر مبنای معیارهای عددی صریح کاربر بوده و به هیچ عنوان سیگنال خرید/فروش، هدف قیمتی یا توصیه سرمایه‌گذاری محسوب نمی‌شوند.',
+    },
+    meta: {
+      source: 'screener_engine_mock',
       fetched_at: new Date().toISOString(),
       timezone: 'Asia/Tehran',
       calendar: 'solar_hijri',
