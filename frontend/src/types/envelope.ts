@@ -400,6 +400,94 @@ export interface TechnicalAnalysisResult {
   disclaimer: string;
 }
 
+export interface CodalAttachmentInfo {
+  format: string;
+  url: string;
+  extractable: boolean;
+  description: string;
+}
 
+export interface CodalDisclosureItem {
+  tracing_no: number;
+  symbol: string;
+  company_name: string;
+  title: string;
+  letter_code: string;
+  publish_date_shamsi: string;
+  publish_date_gregorian?: string | null;
+  sent_date_shamsi?: string | null;
+  sent_date_gregorian?: string | null;
+  financial_period_shamsi?: string | null;
+  financial_period_iso?: string | null;
+  web_url: string;
+  pdf_url?: string | null;
+  excel_url?: string | null;
+  has_html: boolean;
+  has_pdf: boolean;
+  has_excel: boolean;
+  is_audited: boolean;
+  is_estimate: boolean;
+  under_supervision: boolean;
+  supervision_desc?: string | null;
+  attachment_type: string;
+  extraction_capability?: string;
+  provenance?: Record<string, string>;
+  fetched_at?: string;
+  from_cache?: boolean;
+  cache_age_seconds?: number;
+}
 
+export interface CodalSearchParams {
+  symbol?: string;
+  company_name?: string;
+  category?: number;
+  letter_code?: string;
+  from_date?: string;
+  to_date?: string;
+  page?: number;
+  page_size?: number;
+  tracing_no?: number;
+  audited_only?: boolean;
+}
 
+export interface CodalSearchResult {
+  page: number;
+  page_size: number;
+  total_results: number;
+  total_pages: number;
+  count: number;
+  results: CodalDisclosureItem[];
+  fetched_at?: string;
+  from_cache?: boolean;
+  cache_age_seconds?: number;
+}
+
+export interface CodalAnnouncementSummary {
+  tracing_no: number;
+  symbol: string;
+  company_name: string;
+  title: string;
+  letter_code: string;
+  category: string;
+  publish_date_shamsi: string;
+  publish_date_gregorian?: string | null;
+  web_url: string;
+  verified_metadata: Record<string, any>;
+  missing_data: string[];
+  available_attachments: CodalAttachmentInfo[];
+  safety_notice: string;
+  fetched_at?: string;
+  from_cache?: boolean;
+  cache_age_seconds?: number;
+}
+
+export interface CodalCompanyReportsResult {
+  symbol: string;
+  company_name?: string | null;
+  total_found: number;
+  page: number;
+  disclosures: CodalDisclosureItem[];
+  fetched_at?: string;
+  from_cache?: boolean;
+  cache_age_seconds?: number;
+}

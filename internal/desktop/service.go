@@ -15,6 +15,7 @@ import (
 	"mcp-market/internal/analysis/technical"
 	"mcp-market/internal/config"
 	"mcp-market/internal/contract"
+	"mcp-market/internal/provider/codal"
 	"mcp-market/internal/provider/tsetmc"
 )
 
@@ -54,6 +55,7 @@ type SymbolDetailsData struct {
 type Service struct {
 	cfg          *config.Config
 	tsetmcClient *tsetmc.Client
+	codalClient  *codal.Client
 	startTime    time.Time
 	appCtx       context.Context
 	cancel       context.CancelFunc
@@ -72,12 +74,26 @@ func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
 	return &Service{
 		cfg:            cfg,
 		tsetmcClient:   client,
+		codalClient:    codal.NewClient(codal.ClientOptions{}),
 		startTime:      time.Now(),
 		featureReg:     features.DefaultRegistry(),
 		fundStore:      fundamentals.NewMemoryStore(),
 		lifecycleMgr:   formulalab.NewLifecycleManager(),
 		watchlistStore: wlStore,
 	}
+}
+
+// SetCodalClient allows injecting a custom or mock Codal client.
+func (s *Service) SetCodalClient(client *codal.Client) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.codalClient = client
+}
+
+func (s *Service) getCodalClient() *codal.Client {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	return s.codalClient
 }
 
 // Startup is called by Wails when the desktop application launches.
@@ -775,6 +791,167 @@ func (s *Service) GetTechnicalAnalysis(symbol string, cfg *technical.IndicatorCo
 			Severity: "info",
 		},
 	)
+}
+
+// SearchCodal queries announcements on Codal with filters.
+func (s *Service) SearchCodal(params codal.SearchDisclosuresParams) contract.Response[codal.SearchDisclosuresResult] {
+	client := s.getCodalClient()
+	if client == nil {
+		return makeErrorResponse[codal.SearchDisclosuresResult](
+			contract.ErrInternal,
+			"کلاینت ارائه‌دهنده سامانه کدال راه‌اندازی نشده است (Codal client not initialized)",
+			false,
+			nil,
+		)
+	}
+
+	s.mu.RLock()
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	ctx, cancel := context.WithTimeout(parentCtx, 15*time.Second)
+	defer cancel()
+
+	res, err := client.SearchDisclosures(ctx, params)
+	if err != nil {
+		if errors.Is(err, codal.ErrCodalBotDetected) {
+			return makeErrorResponse[codal.SearchDisclosuresResult](
+				contract.ErrRateLimited,
+				"دسترسی به کدال به دلیل حفاظت ضدبات محدود شده است (IsAttacker=true)",
+				true,
+				nil,
+			)
+		}
+		return makeErrorResponse[codal.SearchDisclosuresResult](
+			contract.ErrUpstreamUnavailable,
+			fmt.Sprintf("خطا در جستجوی اطلاعیه‌های کدال: %v", err),
+			true,
+			nil,
+		)
+	}
+
+	meta := contract.NewMeta("codal.ir")
+	meta.Calendar = "solar_hijri"
+	meta.Timezone = "Asia/Tehran"
+	meta.IsCached = res.FromCache
+	meta.CacheAgeSec = res.CacheAgeSec
+
+	return contract.Success(*res, &meta)
+}
+
+// GetCodalAnnouncement retrieves full details, metadata, missing data, and direct file links for an announcement.
+func (s *Service) GetCodalAnnouncement(tracingNo int64) contract.Response[codal.AnnouncementSummary] {
+	if tracingNo <= 0 {
+		return makeErrorResponse[codal.AnnouncementSummary](
+			contract.ErrInvalidArgument,
+			"شماره پیگیری اطلاعیه (tracing_no) باید عددی مثبت باشد",
+			false,
+			map[string]any{"tracing_no": tracingNo},
+		)
+	}
+
+	client := s.getCodalClient()
+	if client == nil {
+		return makeErrorResponse[codal.AnnouncementSummary](
+			contract.ErrInternal,
+			"کلاینت ارائه‌دهنده سامانه کدال راه‌اندازی نشده است (Codal client not initialized)",
+			false,
+			nil,
+		)
+	}
+
+	s.mu.RLock()
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	ctx, cancel := context.WithTimeout(parentCtx, 15*time.Second)
+	defer cancel()
+
+	summary, err := client.GetAnnouncementSummary(ctx, tracingNo)
+	if err != nil {
+		if errors.Is(err, codal.ErrDisclosureNotFound) {
+			return makeErrorResponse[codal.AnnouncementSummary](
+				contract.ErrNotFound,
+				fmt.Sprintf("اطلاعیه‌ای با شماره پیگیری %d در سامانه کدال یافت نشد", tracingNo),
+				false,
+				map[string]any{"tracing_no": tracingNo},
+			)
+		}
+		return makeErrorResponse[codal.AnnouncementSummary](
+			contract.ErrUpstreamUnavailable,
+			fmt.Sprintf("خطا در دریافت خلاصه اطلاعیه کدال: %v", err),
+			true,
+			map[string]any{"tracing_no": tracingNo},
+		)
+	}
+
+	meta := contract.NewMeta("codal.ir")
+	meta.Calendar = "solar_hijri"
+	meta.Timezone = "Asia/Tehran"
+	meta.IsCached = summary.FromCache
+	meta.CacheAgeSec = summary.CacheAgeSec
+
+	return contract.Success(*summary, &meta)
+}
+
+// GetCodalCompanyReports retrieves disclosures for a given company symbol.
+func (s *Service) GetCodalCompanyReports(symbol string, page int) contract.Response[codal.CompanyReportsResult] {
+	trimmed := strings.TrimSpace(symbol)
+	if trimmed == "" {
+		return makeErrorResponse[codal.CompanyReportsResult](
+			contract.ErrInvalidArgument,
+			"نماد شرکت نمی‌تواند خالی باشد (Symbol must not be empty)",
+			false,
+			map[string]any{"symbol": symbol},
+		)
+	}
+	if page < 1 {
+		page = 1
+	}
+
+	client := s.getCodalClient()
+	if client == nil {
+		return makeErrorResponse[codal.CompanyReportsResult](
+			contract.ErrInternal,
+			"کلاینت ارائه‌دهنده سامانه کدال راه‌اندازی نشده است (Codal client not initialized)",
+			false,
+			nil,
+		)
+	}
+
+	s.mu.RLock()
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	ctx, cancel := context.WithTimeout(parentCtx, 15*time.Second)
+	defer cancel()
+
+	reports, err := client.GetCompanyReports(ctx, trimmed, "", "", page)
+	if err != nil {
+		return makeErrorResponse[codal.CompanyReportsResult](
+			contract.ErrUpstreamUnavailable,
+			fmt.Sprintf("خطا در دریافت گزارش‌های نماد «%s» از کدال: %v", trimmed, err),
+			true,
+			map[string]any{"symbol": trimmed, "page": page},
+		)
+	}
+
+	meta := contract.NewMeta("codal.ir")
+	meta.Calendar = "solar_hijri"
+	meta.Timezone = "Asia/Tehran"
+	meta.IsCached = reports.FromCache
+	meta.CacheAgeSec = reports.CacheAgeSec
+
+	return contract.Success(*reports, &meta)
 }
 
 func ptrFloat(v float64) *float64 {

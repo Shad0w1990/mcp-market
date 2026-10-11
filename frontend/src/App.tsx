@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { CodalView } from './components/CodalView';
 import { FeatureLibrary } from './components/FeatureLibrary';
 import { FormulaLab } from './components/FormulaLab';
 import { FundamentalsView } from './components/FundamentalsView';
@@ -10,7 +11,15 @@ import { WatchlistView } from './components/WatchlistView';
 import { fetchHealth } from './services/wailsBridge';
 import { EnvelopeResponse, HealthData } from './types/envelope';
 
-type ActiveTab = 'overview' | 'watchlist' | 'symboldetail' | 'technical' | 'formulalab' | 'features' | 'fundamentals';
+type ActiveTab =
+  | 'overview'
+  | 'watchlist'
+  | 'symboldetail'
+  | 'technical'
+  | 'codal'
+  | 'formulalab'
+  | 'features'
+  | 'fundamentals';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -26,6 +35,11 @@ export const App: React.FC = () => {
   const handleNavigateToTechnical = (sym: string) => {
     setSelectedSymbol(sym);
     setActiveTab('technical');
+  };
+
+  const handleNavigateToCodal = (sym: string) => {
+    setSelectedSymbol(sym);
+    setActiveTab('codal');
   };
 
   const loadHealth = async () => {
@@ -100,6 +114,12 @@ export const App: React.FC = () => {
           📈 تحلیل تکنیکال (Technical)
         </button>
         <button
+          className={`btn ${activeTab === 'codal' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('codal')}
+        >
+          📑 اطلاعیه‌های کدال (Codal)
+        </button>
+        <button
           className={`btn ${activeTab === 'formulalab' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('formulalab')}
         >
@@ -138,11 +158,18 @@ export const App: React.FC = () => {
             initialSymbol={selectedSymbol || 'فولاد'}
             onBack={() => setActiveTab('watchlist')}
             onNavigateToTechnical={handleNavigateToTechnical}
+            onNavigateToCodal={handleNavigateToCodal}
           />
         )}
         {activeTab === 'technical' && (
           <TechnicalAnalysisView
             initialSymbol={selectedSymbol || 'فولاد'}
+            onNavigateToSymbol={handleSelectSymbol}
+          />
+        )}
+        {activeTab === 'codal' && (
+          <CodalView
+            initialSymbol={selectedSymbol || ''}
             onNavigateToSymbol={handleSelectSymbol}
           />
         )}

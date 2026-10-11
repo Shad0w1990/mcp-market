@@ -6,12 +6,14 @@ interface SymbolDetailViewProps {
   initialSymbol?: string;
   onBack?: () => void;
   onNavigateToTechnical?: (symbol: string) => void;
+  onNavigateToCodal?: (symbol: string) => void;
 }
 
 export const SymbolDetailView: React.FC<SymbolDetailViewProps> = ({
   initialSymbol = 'فولاد',
   onBack,
   onNavigateToTechnical,
+  onNavigateToCodal,
 }) => {
   const [symbol, setSymbol] = useState<string>(initialSymbol);
   const [queryInput, setQueryInput] = useState<string>(initialSymbol);
@@ -124,6 +126,17 @@ export const SymbolDetailView: React.FC<SymbolDetailViewProps> = ({
               title="مشاهده تحلیل تکنیکال این نماد"
             >
               📈 تحلیل تکنیکال
+            </button>
+          )}
+          {onNavigateToCodal && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: '6px 12px', fontSize: '13px' }}
+              onClick={() => onNavigateToCodal(symbol)}
+              title="مشاهده اطلاعیه‌های رسمی کدال این نماد"
+            >
+              📑 اطلاعیه‌های کدال
             </button>
           )}
         </form>

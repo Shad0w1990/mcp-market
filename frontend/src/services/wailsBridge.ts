@@ -1,5 +1,9 @@
 import {
   Candidate,
+  CodalAnnouncementSummary,
+  CodalCompanyReportsResult,
+  CodalSearchParams,
+  CodalSearchResult,
   EnvelopeResponse,
   FeatureDef,
   FundamentalsSummary,
@@ -35,6 +39,9 @@ declare global {
           GetWatchlistItems: (id: string) => Promise<EnvelopeResponse<WatchlistItemData[]>>;
           GetSymbolDetails: (symbol: string) => Promise<EnvelopeResponse<SymbolDetailsData>>;
           GetTechnicalAnalysis: (symbol: string, cfg?: IndicatorConfig) => Promise<EnvelopeResponse<TechnicalAnalysisResult>>;
+          SearchCodal: (params: CodalSearchParams) => Promise<EnvelopeResponse<CodalSearchResult>>;
+          GetCodalAnnouncement: (tracingNo: number) => Promise<EnvelopeResponse<CodalAnnouncementSummary>>;
+          GetCodalCompanyReports: (symbol: string, page?: number) => Promise<EnvelopeResponse<CodalCompanyReportsResult>>;
         };
       };
     };
@@ -843,6 +850,263 @@ export async function fetchTechnicalAnalysisIPC(
         severity: 'info',
       },
     ],
+    error: null,
+  };
+}
+
+/**
+ * Searches Codal announcements with optional filters.
+ */
+export async function fetchCodalSearchIPC(
+  params: CodalSearchParams
+): Promise<EnvelopeResponse<CodalSearchResult>> {
+  if (window.go?.desktop?.Service?.SearchCodal) {
+    return await window.go.desktop.Service.SearchCodal(params);
+  }
+
+  // Vite dev fallback
+  const sampleDisclosures = [
+    {
+      tracing_no: 1258490,
+      symbol: params.symbol || 'فولاد',
+      company_name: 'فولاد مبارکه اصفهان',
+      title: 'اطلاعات و صورت‌های مالی میاندوره‌ای دوره ۶ ماهه منتهی به ۱۴۰۳/۰۶/۳۱ (حسابرسی نشده)',
+      letter_code: 'ن-۳۰',
+      publish_date_shamsi: '1403/07/28',
+      publish_date_gregorian: '2024-10-19',
+      sent_date_shamsi: '1403/07/28 16:42:10',
+      sent_date_gregorian: '2024-10-19T13:12:10Z',
+      financial_period_shamsi: '1403/06/31',
+      financial_period_iso: '2024-09-21',
+      web_url: 'https://codal.ir/Reports/Decision.aspx?LetterSerial=1258490',
+      pdf_url: 'https://codal.ir/Reports/DownloadFile.aspx?id=1258490&type=pdf',
+      excel_url: 'https://codal.ir/Reports/DownloadFile.aspx?id=1258490&type=excel',
+      has_html: true,
+      has_pdf: true,
+      has_excel: true,
+      is_audited: false,
+      is_estimate: false,
+      under_supervision: false,
+      supervision_desc: null,
+      attachment_type: 'multiple',
+      extraction_capability: 'HTML & Excel tabular parsing available',
+    },
+    {
+      tracing_no: 1258310,
+      symbol: params.symbol || 'فملی',
+      company_name: 'ملی صنایع مس ایران',
+      title: 'گزارش فعالیت ماهانه دوره ۱ ماهه منتهی به ۱۴۰۳/۰۷/۳۰',
+      letter_code: 'ن-۳۱',
+      publish_date_shamsi: '1403/08/05',
+      publish_date_gregorian: '2024-10-26',
+      sent_date_shamsi: '1403/08/05 18:05:02',
+      sent_date_gregorian: '2024-10-26T14:35:02Z',
+      financial_period_shamsi: '1403/07/30',
+      financial_period_iso: '2024-10-21',
+      web_url: 'https://codal.ir/Reports/Decision.aspx?LetterSerial=1258310',
+      pdf_url: 'https://codal.ir/Reports/DownloadFile.aspx?id=1258310&type=pdf',
+      excel_url: null,
+      has_html: true,
+      has_pdf: true,
+      has_excel: false,
+      is_audited: false,
+      is_estimate: false,
+      under_supervision: false,
+      supervision_desc: null,
+      attachment_type: 'pdf',
+      extraction_capability: 'HTML structured table',
+    },
+    {
+      tracing_no: 1257920,
+      symbol: params.symbol || 'خودرو',
+      company_name: 'ایران خودرو',
+      title: 'افشای اطلاعات بااهمیت - (نتایج برگزاری مزایده - گروه ب)',
+      letter_code: 'ن-۱۱',
+      publish_date_shamsi: '1403/08/02',
+      publish_date_gregorian: '2024-10-23',
+      sent_date_shamsi: '1403/08/02 11:20:15',
+      sent_date_gregorian: '2024-10-23T07:50:15Z',
+      financial_period_shamsi: null,
+      financial_period_iso: null,
+      web_url: 'https://codal.ir/Reports/Decision.aspx?LetterSerial=1257920',
+      pdf_url: 'https://codal.ir/Reports/DownloadFile.aspx?id=1257920&type=pdf',
+      excel_url: null,
+      has_html: true,
+      has_pdf: true,
+      has_excel: false,
+      is_audited: false,
+      is_estimate: false,
+      under_supervision: false,
+      supervision_desc: null,
+      attachment_type: 'pdf',
+      extraction_capability: 'Plain attachment',
+    },
+    {
+      tracing_no: 1256410,
+      symbol: params.symbol || 'شستا',
+      company_name: 'سرمایه‌گذاری تامین اجتماعی',
+      title: 'تصمیمات مجمع عمومی عادی سالیانه صاحبان سهام برای سال مالی منتهی به ۱۴۰۳/۰۳/۳۱',
+      letter_code: 'ن-۴۰',
+      publish_date_shamsi: '1403/07/25',
+      publish_date_gregorian: '2024-10-16',
+      sent_date_shamsi: '1403/07/25 14:10:00',
+      sent_date_gregorian: '2024-10-16T10:40:00Z',
+      financial_period_shamsi: '1403/03/31',
+      financial_period_iso: '2024-06-20',
+      web_url: 'https://codal.ir/Reports/Decision.aspx?LetterSerial=1256410',
+      pdf_url: 'https://codal.ir/Reports/DownloadFile.aspx?id=1256410&type=pdf',
+      excel_url: null,
+      has_html: true,
+      has_pdf: true,
+      has_excel: false,
+      is_audited: true,
+      is_estimate: false,
+      under_supervision: false,
+      supervision_desc: null,
+      attachment_type: 'pdf',
+      extraction_capability: 'Dividend and assembly resolutions',
+    },
+  ];
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      page: params.page || 1,
+      page_size: 20,
+      total_results: sampleDisclosures.length,
+      total_pages: 1,
+      count: sampleDisclosures.length,
+      results: sampleDisclosures,
+      fetched_at: new Date().toISOString(),
+      from_cache: false,
+      cache_age_seconds: 0,
+    },
+    meta: {
+      source: 'codal_provider_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Fetches an announcement summary and attachments audit by tracing number.
+ */
+export async function fetchCodalAnnouncementIPC(
+  tracingNo: number
+): Promise<EnvelopeResponse<CodalAnnouncementSummary>> {
+  if (window.go?.desktop?.Service?.GetCodalAnnouncement) {
+    return await window.go.desktop.Service.GetCodalAnnouncement(tracingNo);
+  }
+
+  // Vite dev fallback
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      tracing_no: tracingNo,
+      symbol: 'فولاد',
+      company_name: 'فولاد مبارکه اصفهان',
+      title: 'اطلاعات و صورت‌های مالی میاندوره‌ای دوره ۶ ماهه منتهی به ۱۴۰۳/۰۶/۳۱ (حسابرسی نشده)',
+      letter_code: 'ن-۳۰',
+      category: 'صورت‌های مالی میاندوره‌ای',
+      publish_date_shamsi: '1403/07/28',
+      publish_date_gregorian: '2024-10-19',
+      web_url: `https://codal.ir/Reports/Decision.aspx?LetterSerial=${tracingNo}`,
+      verified_metadata: {
+        symbol: 'فولاد',
+        company_name: 'فولاد مبارکه اصفهان',
+        letter_code: 'ن-۳۰',
+        is_audited: false,
+        financial_period: '1403/06/31',
+        capital: '800,000,000,000,000 IRR',
+      },
+      missing_data: [
+        'فایل اکسل ضمائم یادداشت‌های توضیحی به گزارش الحاق نشده است (Excel annex missing)',
+        'گزارش کنترل‌های داخلی ضمیمه نگردیده است',
+      ],
+      available_attachments: [
+        {
+          format: 'html',
+          url: `https://codal.ir/Reports/Decision.aspx?LetterSerial=${tracingNo}`,
+          extractable: true,
+          description: 'صفحه اصلی اطلاعیه در پرتال کدال (HTML قابل استخراج)',
+        },
+        {
+          format: 'pdf',
+          url: `https://codal.ir/Reports/DownloadFile.aspx?id=${tracingNo}&type=pdf`,
+          extractable: false,
+          description: 'فایل رسمی پی‌دی‌اف امضا شده اطلاعیه',
+        },
+        {
+          format: 'excel',
+          url: `https://codal.ir/Reports/DownloadFile.aspx?id=${tracingNo}&type=excel`,
+          extractable: true,
+          description: 'کاربرگ اکسل ارقام صورت مالی (جدول‌بندی شده)',
+        },
+      ],
+      safety_notice: 'کلیه متون و پیوست‌های کدال محتوای خارج از سامانه و ارسالی از سوی ناشر محسوب می‌شوند. پیش از اتخاذ تصمیمات سرمایه‌گذاری یا تحلیل نهایی، داده‌ها را مستقیماً از سامانه مرجع کدال اعتبارسنجی فرمایید.',
+      fetched_at: new Date().toISOString(),
+      from_cache: false,
+      cache_age_seconds: 0,
+    },
+    meta: {
+      source: 'codal_provider_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Fetches all reports for a specific company symbol.
+ */
+export async function fetchCodalCompanyReportsIPC(
+  symbol: string,
+  page = 1
+): Promise<EnvelopeResponse<CodalCompanyReportsResult>> {
+  if (window.go?.desktop?.Service?.GetCodalCompanyReports) {
+    return await window.go.desktop.Service.GetCodalCompanyReports(symbol, page);
+  }
+
+  // Vite dev fallback
+  const searchRes = await fetchCodalSearchIPC({ symbol, page });
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      symbol,
+      company_name: 'شرکت نمونه بازرسی کدال',
+      total_found: searchRes.data?.total_results || 0,
+      page,
+      disclosures: searchRes.data?.results || [],
+      fetched_at: new Date().toISOString(),
+      from_cache: false,
+      cache_age_seconds: 0,
+    },
+    meta: {
+      source: 'codal_provider_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
     error: null,
   };
 }

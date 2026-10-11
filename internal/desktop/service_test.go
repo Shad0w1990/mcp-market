@@ -11,6 +11,7 @@ import (
 
 	"mcp-market/internal/config"
 	"mcp-market/internal/contract"
+	"mcp-market/internal/provider/codal"
 	"mcp-market/internal/provider/tsetmc"
 )
 
@@ -396,6 +397,77 @@ func TestService_GetTechnicalAnalysis(t *testing.T) {
 		t.Errorf("Expected UNADJUSTED_PRICE warning")
 	}
 }
+
+func TestService_CodalIPC(t *testing.T) {
+	// 1. Validation tests
+	svcNil := NewService(config.DefaultConfig(), nil)
+	svcNil.SetCodalClient(nil)
+
+	resEmptySym := svcNil.GetCodalCompanyReports("   ", 1)
+	if resEmptySym.Status != contract.StatusError || resEmptySym.Error.Code != contract.ErrInvalidArgument {
+		t.Errorf("Expected INVALID_ARGUMENT on empty symbol, got %v", resEmptySym.Error)
+	}
+
+	resZeroTracing := svcNil.GetCodalAnnouncement(0)
+	if resZeroTracing.Status != contract.StatusError || resZeroTracing.Error.Code != contract.ErrInvalidArgument {
+		t.Errorf("Expected INVALID_ARGUMENT on zero tracing_no, got %v", resZeroTracing.Error)
+	}
+
+	// 2. Mock Codal server tests
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		if r.URL.Path == "/api/search/v2/q" {
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(codal.SampleCodalSearchJSON))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer server.Close()
+
+	codalCli := codal.NewClient(codal.ClientOptions{
+		BaseURL:    server.URL,
+		WebBaseURL: "https://codal.ir",
+		HTTPClient: server.Client(),
+	})
+
+	svc := NewService(config.DefaultConfig(), nil)
+	svc.SetCodalClient(codalCli)
+
+	// Test SearchCodal
+	resSearch := svc.SearchCodal(codal.SearchDisclosuresParams{
+		Symbol: "فولاد",
+		Page:   1,
+	})
+	if resSearch.Status != contract.StatusSuccess {
+		t.Fatalf("SearchCodal failed: %v", resSearch.Error)
+	}
+	if resSearch.Data == nil || resSearch.Data.TotalResults != 2 {
+		t.Fatalf("Expected 2 disclosures, got %v", resSearch.Data)
+	}
+
+	// Test GetCodalAnnouncement
+	resAnn := svc.GetCodalAnnouncement(1605314)
+	if resAnn.Status != contract.StatusSuccess {
+		t.Fatalf("GetCodalAnnouncement failed: %v", resAnn.Error)
+	}
+	if resAnn.Data == nil || resAnn.Data.TracingNo != 1605314 {
+		t.Errorf("Expected announcement tracing_no 1605314, got %v", resAnn.Data)
+	}
+	if len(resAnn.Data.AvailableAttachments) == 0 {
+		t.Errorf("Expected available attachments (PDF/Excel)")
+	}
+
+	// Test GetCodalCompanyReports
+	resRep := svc.GetCodalCompanyReports("فولاد", 1)
+	if resRep.Status != contract.StatusSuccess {
+		t.Fatalf("GetCodalCompanyReports failed: %v", resRep.Error)
+	}
+	if resRep.Data == nil || len(resRep.Data.Disclosures) != 2 {
+		t.Errorf("Expected 2 company reports, got %v", resRep.Data)
+	}
+}
+
 
 
 
