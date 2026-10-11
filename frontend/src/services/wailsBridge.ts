@@ -1,4 +1,12 @@
-import { EnvelopeResponse, HealthData, SearchSymbolsOutput } from '../types/envelope';
+import {
+  Candidate,
+  EnvelopeResponse,
+  FeatureDef,
+  FundamentalsSummary,
+  HealthData,
+  ManagedFormula,
+  SearchSymbolsOutput,
+} from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
 declare global {
@@ -8,6 +16,12 @@ declare global {
         Service?: {
           GetHealth: () => Promise<EnvelopeResponse<HealthData>>;
           SearchSymbols: (query: string) => Promise<EnvelopeResponse<SearchSymbolsOutput>>;
+          ListFeatures: () => Promise<EnvelopeResponse<FeatureDef[]>>;
+          ListFormulas: () => Promise<EnvelopeResponse<ManagedFormula[]>>;
+          SearchFormulas: (seed: number, maxCandidates: number) => Promise<EnvelopeResponse<Candidate[]>>;
+          ApproveFormula: (formulaId: string) => Promise<EnvelopeResponse<string>>;
+          RetireFormula: (formulaId: string) => Promise<EnvelopeResponse<string>>;
+          GetSymbolFundamentals: (symbol: string) => Promise<EnvelopeResponse<FundamentalsSummary>>;
         };
       };
     };
@@ -119,3 +133,197 @@ export async function searchSymbolsIPC(query: string): Promise<EnvelopeResponse<
     error: null,
   };
 }
+
+/**
+ * Fetches all features in the P5 feature registry.
+ */
+export async function fetchFeatures(): Promise<EnvelopeResponse<FeatureDef[]>> {
+  if (window.go?.desktop?.Service?.ListFeatures) {
+    return await window.go.desktop.Service.ListFeatures();
+  }
+
+  // Standalone browser dev mock
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: [
+      { id: 'sma_20', name: 'SMA 20', category: 'trend', warmup_bars: 20, unit: 'price', description: 'Simple Moving Average 20' },
+      { id: 'rsi_14', name: 'RSI 14', category: 'momentum', warmup_bars: 14, unit: 'oscillator', description: 'Relative Strength Index 14' },
+      { id: 'atr_14', name: 'ATR 14', category: 'volatility', warmup_bars: 14, unit: 'price', description: 'Average True Range 14' },
+      { id: 'buyer_power_ratio', name: 'Buyer Power Ratio', category: 'money_flow', warmup_bars: 1, unit: 'ratio', description: 'سرانه خرید به فروش حقیقی' },
+      { id: 'pe_raw', name: 'Price to Earnings', category: 'fundamental', warmup_bars: 1, unit: 'ratio', description: 'نسبت قیمت به سود هر سهم Point-in-Time' },
+      { id: 'pb_raw', name: 'Price to Book', category: 'fundamental', warmup_bars: 1, unit: 'ratio', description: 'نسبت قیمت به ارزش دفتری (UNADJUSTED_PRICE)' },
+      { id: 'roe', name: 'Return on Equity', category: 'fundamental', warmup_bars: 1, unit: 'percent', description: 'بازدهی حقوق صاحبان سهام سالانه' },
+      { id: 'debt_to_assets', name: 'Debt to Assets', category: 'fundamental', warmup_bars: 1, unit: 'ratio', description: 'نسبت کل بدهی به کل دارایی' },
+    ],
+    meta: {
+      source: 'features_registry',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Fetches all formulas tracked in the Formula Lab lifecycle.
+ */
+export async function fetchFormulas(): Promise<EnvelopeResponse<ManagedFormula[]>> {
+  if (window.go?.desktop?.Service?.ListFormulas) {
+    return await window.go.desktop.Service.ListFormulas();
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: [],
+    meta: {
+      source: 'formula_lifecycle',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Executes formula search.
+ */
+export async function searchFormulasIPC(seed: number = 1337, maxCandidates: number = 15): Promise<EnvelopeResponse<Candidate[]>> {
+  if (window.go?.desktop?.Service?.SearchFormulas) {
+    return await window.go.desktop.Service.SearchFormulas(seed, maxCandidates);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: [],
+    meta: {
+      source: 'formula_search_dev',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Manually activates a formula by Project Owner.
+ */
+export async function approveFormulaIPC(formulaId: string): Promise<EnvelopeResponse<string>> {
+  if (window.go?.desktop?.Service?.ApproveFormula) {
+    return await window.go.desktop.Service.ApproveFormula(formulaId);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: `فرمول ${formulaId} با تأیید مالک فعال شد (Dev Mode)`,
+    meta: null,
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Decommissions a formula by Project Owner.
+ */
+export async function retireFormulaIPC(formulaId: string): Promise<EnvelopeResponse<string>> {
+  if (window.go?.desktop?.Service?.RetireFormula) {
+    return await window.go.desktop.Service.RetireFormula(formulaId);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: `فرمول ${formulaId} بازنشسته شد (Dev Mode)`,
+    meta: null,
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Fetches Point-in-Time financial statement and ratios for a symbol.
+ */
+export async function fetchFundamentalsIPC(symbol: string): Promise<EnvelopeResponse<FundamentalsSummary>> {
+  if (window.go?.desktop?.Service?.GetSymbolFundamentals) {
+    return await window.go.desktop.Service.GetSymbolFundamentals(symbol);
+  }
+
+  // Fallback dev mock
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      symbol,
+      asset_breakdown: {
+        cash_and_equivalents_pct: 12.5,
+        short_term_invest_pct: 8.0,
+        receivables_pct: 22.0,
+        inventory_pct: 18.5,
+        prepayments_pct: 4.0,
+        fixed_assets_pct: 25.0,
+        long_term_invest_pct: 7.0,
+        other_assets_pct: 3.0,
+        total_assets_rials: 540000000000000,
+      },
+      ratios: {
+        symbol,
+        period_months: 6,
+        period_end_date: '1403/06/31',
+        industry_type: 'standard',
+        price_basis_note: 'UNADJUSTED_PRICE',
+        current_ratio: 1.85,
+        quick_ratio: 1.15,
+        cash_ratio: 0.38,
+        debt_to_assets: 0.42,
+        debt_to_equity: 0.72,
+        financial_leverage: 1.72,
+        interest_coverage: 14.8,
+        gross_margin: 34.2,
+        operating_margin: 28.5,
+        net_margin: 24.1,
+        roa: 16.5,
+        roe: 28.4,
+        book_value_per_share: 1250.0,
+        price_to_book: 4.2,
+        eps: 550.0,
+        price_to_earnings: 9.5,
+        accruals_ratio: 0.025,
+        cash_to_net_income: 1.12,
+        yoy_revenue_growth: 38.5,
+        yoy_net_income_growth: 31.0,
+      },
+    },
+    meta: {
+      source: 'codal_fundamentals_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings: [
+      {
+        code: 'UNADJUSTED_PRICE',
+        message: 'ارزش دفتری و قیمت روز بدون اعمال تعدیلات شرکتی محاسبه شده است',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}
+

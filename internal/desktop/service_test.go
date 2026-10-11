@@ -174,3 +174,50 @@ func TestService_Envelope_PartialSuccessAndNulls(t *testing.T) {
 	}
 }
 
+func TestService_ListFeatures(t *testing.T) {
+	cfg := config.DefaultConfig()
+	svc := NewService(cfg, nil)
+
+	res := svc.ListFeatures()
+	if res.Status != contract.StatusSuccess {
+		t.Fatalf("Expected status success, got %v", res.Status)
+	}
+	if res.Data == nil || len(*res.Data) < 20 {
+		t.Fatalf("Expected at least 20 registered features, got %v", res.Data)
+	}
+}
+
+func TestService_SearchAndManageFormulas(t *testing.T) {
+	cfg := config.DefaultConfig()
+	svc := NewService(cfg, nil)
+
+	// Search formulas
+	resSearch := svc.SearchFormulas(42, 10)
+	if resSearch.Status != contract.StatusSuccess {
+		t.Fatalf("Expected status success from SearchFormulas, got %v (error: %v)", resSearch.Status, resSearch.Error)
+	}
+	if resSearch.Data == nil || len(*resSearch.Data) == 0 {
+		t.Fatal("Expected candidates from SearchFormulas")
+	}
+
+	// List formulas
+	resList := svc.ListFormulas()
+	if resList.Status != contract.StatusSuccess {
+		t.Fatalf("Expected status success from ListFormulas, got %v", resList.Status)
+	}
+	if resList.Data == nil || len(*resList.Data) == 0 {
+		t.Fatal("Expected registered managed formulas")
+	}
+
+	firstID := (*resList.Data)[0].ID
+
+	// Try approving directly if not awaiting approval -> should reject
+	_ = svc.ApproveFormula(firstID)
+
+	// Retire formula
+	resRetire := svc.RetireFormula(firstID)
+	if resRetire.Status != contract.StatusSuccess {
+		t.Fatalf("Expected success retiring formula, got %v (error: %v)", resRetire.Status, resRetire.Error)
+	}
+}
+

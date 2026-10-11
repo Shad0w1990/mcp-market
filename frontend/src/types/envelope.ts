@@ -65,3 +65,117 @@ export interface SearchSymbolsOutput {
   total_found: number;
   results: SymbolItem[];
 }
+
+export interface FeatureDef {
+  id: string;
+  name: string;
+  category: 'trend' | 'momentum' | 'volatility' | 'volume' | 'money_flow' | 'statistical' | 'cautionary' | 'orderbook' | 'fundamental';
+  warmup_bars: number;
+  unit: string;
+  description: string;
+  forward_only?: boolean;
+  tags?: string[];
+}
+
+export interface HorizonStats {
+  horizon: number;
+  mean_ic: number;
+  std_ic: number;
+  icir: number;
+  t_stat: number;
+  p_value: number;
+  positive_ic_ratio: number;
+  top_quantile_return: number;
+  bot_quantile_return: number;
+  quantile_spread: number;
+}
+
+export interface EvaluationResult {
+  formula_id: string;
+  formula_name: string;
+  node_count: number;
+  horizons: Record<number, HorizonStats>;
+  primary_horizon: number;
+  primary_icir: number;
+  penalized_score: number;
+  deflated_sharpe: number;
+  bootstrap_p_value: number;
+  negative_control_pass: boolean;
+  positive_control_pass: boolean;
+  holdout_stats?: HorizonStats | null;
+  holdout_passed: boolean;
+}
+
+export interface Candidate {
+  formula: {
+    id: string;
+    name: string;
+    root: any;
+  };
+  result: EvaluationResult;
+}
+
+export interface ManagedFormula {
+  id: string;
+  name: string;
+  status: 'proposed' | 'screened' | 'validated' | 'holdout_passed' | 'paper_tracking' | 'awaiting_approval' | 'active' | 'retired';
+  frozen_ast_json: string;
+  validation_result?: EvaluationResult | null;
+  paper_days_completed: number;
+  min_paper_days: number;
+  created_at: string;
+  activated_at?: string | null;
+  retired_at?: string | null;
+  rolling_ic: number;
+  drift_warning: boolean;
+  drift_details?: string;
+}
+
+export interface AssetBreakdown {
+  cash_and_equivalents_pct?: number | null;
+  short_term_invest_pct?: number | null;
+  receivables_pct?: number | null;
+  inventory_pct?: number | null;
+  prepayments_pct?: number | null;
+  fixed_assets_pct?: number | null;
+  long_term_invest_pct?: number | null;
+  other_assets_pct?: number | null;
+  total_assets_rials?: number | null;
+}
+
+export interface FinancialRatios {
+  symbol: string;
+  period_months: number;
+  period_end_date: string;
+  industry_type: string;
+  price_basis_note?: string;
+  current_ratio?: number | null;
+  quick_ratio?: number | null;
+  cash_ratio?: number | null;
+  debt_to_assets?: number | null;
+  debt_to_equity?: number | null;
+  financial_leverage?: number | null;
+  interest_coverage?: number | null;
+  asset_turnover?: number | null;
+  gross_margin?: number | null;
+  operating_margin?: number | null;
+  net_margin?: number | null;
+  roa?: number | null;
+  roe?: number | null;
+  book_value_per_share?: number | null;
+  price_to_book?: number | null;
+  eps?: number | null;
+  price_to_earnings?: number | null;
+  accruals_ratio?: number | null;
+  cash_to_net_income?: number | null;
+  yoy_revenue_growth?: number | null;
+  yoy_net_income_growth?: number | null;
+}
+
+export interface FundamentalsSummary {
+  symbol: string;
+  report?: any;
+  asset_breakdown: AssetBreakdown;
+  ratios: FinancialRatios;
+}
+

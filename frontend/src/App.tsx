@@ -1,10 +1,16 @@
 import React, { useEffect, useState } from 'react';
+import { FeatureLibrary } from './components/FeatureLibrary';
+import { FormulaLab } from './components/FormulaLab';
+import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
 import { SymbolSearch } from './components/SymbolSearch';
 import { fetchHealth } from './services/wailsBridge';
 import { EnvelopeResponse, HealthData } from './types/envelope';
 
+type ActiveTab = 'overview' | 'formulalab' | 'features' | 'fundamentals';
+
 export const App: React.FC = () => {
+  const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
   const [health, setHealth] = useState<EnvelopeResponse<HealthData> | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(false);
 
@@ -32,31 +38,77 @@ export const App: React.FC = () => {
         <div className="brand-area">
           <div className="brand-icon">📈</div>
           <div>
-            <h1 className="brand-title">IranMarketMCP Desktop</h1>
-            <p className="brand-subtitle">سامانه دیده‌بان، تحلیل و پایش بازار سرمایه ایران (فاز ۷)</p>
+            <h1 className="brand-title">IranMarketMCP ExpertApp</h1>
+            <p className="brand-subtitle">
+              آزمایشگاه فرمول (P4)، کتابخانه ویژگی‌ها (P5)، تحلیل بنیادی کدال (P6) و موتور قطعی Go
+            </p>
           </div>
         </div>
         <div className="header-badges">
-          <span className="badge badge-outline">اسکلت Wails v2 + React</span>
-          <span className="badge badge-success">Zero-Cloud / Local</span>
+          <span className="badge badge-outline">Go 1.26 + Wails v2 + React</span>
+          <span className="badge badge-success">Zero-Cloud / 100% Deterministic</span>
         </div>
       </header>
 
+      {/* Navigation Tabs */}
+      <nav
+        style={{
+          display: 'flex',
+          gap: '0.5rem',
+          padding: '0.75rem 1.5rem',
+          backgroundColor: 'var(--bg-card)',
+          borderBottom: '1px solid var(--border-color)',
+          overflowX: 'auto',
+        }}
+      >
+        <button
+          className={`btn ${activeTab === 'overview' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('overview')}
+        >
+          📊 دیده‌بان و سلامت
+        </button>
+        <button
+          className={`btn ${activeTab === 'formulalab' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('formulalab')}
+        >
+          🧪 آزمایشگاه فرمول (P4)
+        </button>
+        <button
+          className={`btn ${activeTab === 'features' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('features')}
+        >
+          📚 کتابخانه ویژگی‌ها (P5)
+        </button>
+        <button
+          className={`btn ${activeTab === 'fundamentals' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('fundamentals')}
+        >
+          📑 تحلیل بنیادی کدال (P6)
+        </button>
+      </nav>
+
       {/* Mandatory Statutory Disclaimer */}
       <div className="disclaimer-banner">
-        <strong>⚠️ سلب مسئولیت حقوقی:</strong> کلیه اطلاعات ارائه‌شده صرفاً داده‌های تاریخی و خام بازار هستند و به هیچ عنوان سیگنال خرید/فروش، هدف قیمتی یا توصیه سرمایه‌گذاری محسوب نمی‌شوند. کلیه محاسبات به صورت قطعی در موتور محلی Go انجام می‌گردد.
+        <strong>⚠️ سلب مسئولیت حقوقی:</strong> کلیه خروجی‌ها و محاسبات صرفاً داده‌های تحلیلی، تاریخی و خام آماری بازار هستند و به هیچ عنوان سیگنال خرید/فروش، هدف قیمتی یا توصیه سرمایه‌گذاری محسوب نمی‌شوند. فعال‌سازی استراتژی‌ها منحصراً نیازمند تأیید صریح مالک در رابط کاربری است.
       </div>
 
-      {/* Main Content */}
+      {/* Main Content Area */}
       <main className="main-content">
-        <HealthCard health={health} loading={loadingHealth} onRefresh={loadHealth} />
-        <SymbolSearch />
+        {activeTab === 'overview' && (
+          <>
+            <HealthCard health={health} loading={loadingHealth} onRefresh={loadHealth} />
+            <SymbolSearch />
+          </>
+        )}
+        {activeTab === 'formulalab' && <FormulaLab />}
+        {activeTab === 'features' && <FeatureLibrary />}
+        {activeTab === 'fundamentals' && <FundamentalsView />}
       </main>
 
       {/* Footer */}
       <footer className="app-footer">
-        <div>سرور پس‌زمینه: Go 1.26 + Wails v2 IPC | بدون اتصال ابری | تقویم: شمسی / میلادی</div>
-        <div>نسخه قرارداد خروجی: ۱.۰.۰ | حالت Point-in-Time و عدم نشت آینده</div>
+        <div>سرور محلی Go 1.26 + Wails v2 IPC | موتور قطعی بدون Eval | عدم نشت آینده Point-in-Time</div>
+        <div>نسخه قرارداد خروجی: ۱.۰.۰ | تأیید مالک: انحصاری و الزامی</div>
       </footer>
     </div>
   );
