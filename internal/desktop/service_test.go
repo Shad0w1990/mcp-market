@@ -701,6 +701,32 @@ func TestService_BacktestIPC(t *testing.T) {
 	}
 }
 
+func TestService_PredictThenVerifyIPC(t *testing.T) {
+	svc := NewService(config.DefaultConfig(), nil)
+
+	req := VerifyRequest{
+		FormulaID: "test_formula",
+		Horizons:  []int{1, 3, 5},
+		Mode:      "REPLAY",
+		Seed:      42,
+	}
+
+	res := svc.RunPredictThenVerify(req)
+	if res.Status != contract.StatusSuccess {
+		t.Fatalf("RunPredictThenVerify failed: %v", res.Error)
+	}
+
+	if res.Data.SnapshotHash == "" {
+		t.Errorf("expected non-empty snapshot hash")
+	}
+	if len(res.Data.Horizons) == 0 {
+		t.Errorf("expected verified horizons, got 0")
+	}
+	if res.Data.StatutoryDisclaimer == "" {
+		t.Errorf("expected statutory disclaimer in response")
+	}
+}
+
 
 
 

@@ -7,6 +7,7 @@ import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
 import { LMStudioView } from './components/LMStudioView';
 import { ScreenerView } from './components/ScreenerView';
+import { SelfVerificationView } from './components/SelfVerificationView';
 import { SymbolDetailView } from './components/SymbolDetailView';
 import { SymbolSearch } from './components/SymbolSearch';
 import { TechnicalAnalysisView } from './components/TechnicalAnalysisView';
@@ -21,6 +22,7 @@ type ActiveTab =
   | 'technical'
   | 'screener'
   | 'backtest'
+  | 'selfverify'
   | 'codal'
   | 'lmstudio'
   | 'formulalab'
@@ -132,6 +134,12 @@ export const App: React.FC = () => {
           ⏳ بکتست و شبیه‌سازی (Backtest)
         </button>
         <button
+          className={`btn ${activeTab === 'selfverify' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('selfverify')}
+        >
+          🎯 خودسنجی روزانه (P1)
+        </button>
+        <button
           className={`btn ${activeTab === 'codal' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('codal')}
         >
@@ -197,6 +205,7 @@ export const App: React.FC = () => {
         {activeTab === 'backtest' && (
           <BacktestView onNavigateToSymbol={handleSelectSymbol} />
         )}
+        {activeTab === 'selfverify' && <SelfVerificationView />}
         {activeTab === 'codal' && (
           <CodalView
             initialSymbol={selectedSymbol || ''}

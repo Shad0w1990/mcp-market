@@ -725,3 +725,42 @@ export interface StrategyInfo {
   default_params: Record<string, number>;
 }
 
+export interface VerificationMetric {
+  horizon_days: number;
+  target_date: string;
+  spearman_correlation: number;
+  top_decile_return_pct: number;
+  bottom_decile_return_pct: number;
+  long_short_spread_pct: number;
+  equal_weight_market_return_pct: number;
+  excess_return_over_market_pct: number;
+  random_selection_return_pct: number;
+  excess_return_over_random_pct: number;
+  symbols_evaluated: number;
+  realized_returns?: Record<string, number>;
+}
+
+export interface SelfVerificationReport {
+  formula_id: string;
+  formula_name: string;
+  mode: string;
+  cutoff_date: string;
+  snapshot_hash: string;
+  horizons: Record<number, VerificationMetric>;
+  rolling_ic: number;
+  drift_status: string;
+  drift_warning: boolean;
+  drift_details?: string;
+  verified_at: string;
+  statutory_disclaimer: string;
+}
+
+export interface VerifyRequest {
+  formula_id?: string;
+  cutoff_date?: string;
+  horizons?: number[];
+  mode?: string;
+  seed?: number;
+}
+
+

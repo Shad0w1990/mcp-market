@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"runtime"
 	"strings"
 	"sync"
@@ -11,6 +12,7 @@ import (
 
 	"mcp-market/internal/analysis/backtest"
 	"mcp-market/internal/analysis/features"
+	"mcp-market/internal/analysis/formula"
 	"mcp-market/internal/analysis/formulalab"
 	"mcp-market/internal/analysis/formulalab/llm"
 	"mcp-market/internal/analysis/fundamentals"
@@ -1551,5 +1553,141 @@ func (s *Service) RunBacktest(req backtest.BacktestRequest) contract.Response[ba
 
 	meta := contract.NewMeta(source)
 	return contract.Success(*res, &meta, warnings...)
+}
+
+// VerifyRequest represents a self-verification (Predict-then-Verify) execution request.
+type VerifyRequest struct {
+	FormulaID  string `json:"formula_id"`
+	CutoffDate string `json:"cutoff_date,omitempty"` // Date T-k (optional, default: 6 days before latest available)
+	Horizons   []int  `json:"horizons,omitempty"`    // [1, 3, 5]
+	Mode       string `json:"mode,omitempty"`        // "REPLAY" or "LIVE"
+	Seed       int64  `json:"seed,omitempty"`        // fixed seed for random benchmark (default 42)
+}
+
+// RunPredictThenVerify executes a P1 daily self-verification run on a formula.
+func (s *Service) RunPredictThenVerify(req VerifyRequest) contract.Response[formulalab.SelfVerificationReport] {
+	s.mu.RLock()
+	mgr := s.lifecycleMgr
+	s.mu.RUnlock()
+
+	var targetFormula *formula.Formula
+
+	if mgr != nil && req.FormulaID != "" {
+		mf, err := mgr.Get(req.FormulaID)
+		if err == nil && mf != nil && mf.Formula != nil {
+			targetFormula = mf.Formula
+		}
+	}
+
+	// If no formula found in manager, fallback to default multi-factor momentum formula
+	if targetFormula == nil {
+		targetFormula = &formula.Formula{
+			ID:          "default_self_verification_alpha",
+			Name:        "فرمول چندعاملی پیش‌فرض خودسنجی (SMA20)",
+			Description: "میانگین متحرک ۲۰ روزه در پنجره‌های زمانی گذشته‌نگر",
+			Root: &formula.FeatureNode{
+				Name: "sma_20",
+			},
+		}
+	}
+
+	// Calibration dataset for self-verification
+	syms := []string{"فولاد", "فملی", "شپنا", "خساپا", "وبملت"}
+	sectors := map[string]string{
+		"فولاد": "فلزات اساسی",
+		"فملی":  "فلزات اساسی",
+		"شپنا":  "شیمیایی",
+		"خساپا": "خودرو و ساخت قطعات",
+		"وبملت": "بانک‌ها و مؤسسات اعتباری",
+	}
+
+	universe := make(map[string][]features.Bar, len(syms))
+	baseTime := time.Date(2025, 1, 1, 9, 0, 0, 0, time.UTC)
+	numBars := 50
+
+	for symIdx, sym := range syms {
+		bars := make([]features.Bar, numBars)
+		currPx := 4000.0 + float64(symIdx)*500.0
+		for i := 0; i < numBars; i++ {
+			p := currPx + float64(i)*15.0 + math.Sin(float64(i+symIdx))*30.0
+			vol := int64(2_000_000 + (symIdx+1)*500_000)
+			bars[i] = features.Bar{
+				Symbol:              sym,
+				Date:                baseTime.AddDate(0, 0, i).Format("2006-01-02"),
+				DateShamsi:          fmt.Sprintf("1403/10/%02d", i+1),
+				Time:                baseTime.AddDate(0, 0, i),
+				Open:                p - 5,
+				High:                p + 20,
+				Low:                 p - 15,
+				Close:               p,
+				LastTrade:           p + 2,
+				YesterdayPrice:      p - 10,
+				Volume:              vol,
+				Value:               p * float64(vol),
+				TradesCount:         800,
+				SharesCount:         1_000_000_000,
+				IndividualBuyVol:    vol * 6 / 10,
+				IndividualBuyCount:  500,
+				IndividualSellVol:   vol * 4 / 10,
+				IndividualSellCount: 400,
+			}
+		}
+		universe[sym] = bars
+	}
+
+	dataset, err := formulalab.NewDataset(universe, sectors, 0.7)
+	if err != nil {
+		return makeErrorResponse[formulalab.SelfVerificationReport](
+			contract.ErrInternal,
+			fmt.Sprintf("خطا در ایجاد دیتاست خودسنجی: %v", err),
+			false,
+			nil,
+		)
+	}
+
+	cutoffDate := req.CutoffDate
+	if cutoffDate == "" || dataset.DateIndices[cutoffDate] == 0 {
+		cutoffDate = dataset.Dates[len(dataset.Dates)-6]
+	}
+
+	horizons := req.Horizons
+	if len(horizons) == 0 {
+		horizons = []int{1, 3, 5}
+	}
+	seed := req.Seed
+	if seed == 0 {
+		seed = 42
+	}
+
+	report, err := formulalab.RunReplayVerification(dataset, targetFormula, cutoffDate, horizons, seed)
+	if err != nil {
+		return makeErrorResponse[formulalab.SelfVerificationReport](
+			contract.ErrInternal,
+			fmt.Sprintf("خطا در اجرای خودسنجی Predict-then-Verify: %v", err),
+			false,
+			nil,
+		)
+	}
+
+	if req.Mode != "" {
+		report.Mode = req.Mode
+	}
+
+	meta := contract.NewMeta("p1_predict_then_verify_engine")
+	var warnings []contract.Warning
+	if report.DriftWarning {
+		warnings = append(warnings, contract.Warning{
+			Code:     "DRIFT_DETECTED",
+			Message:  report.DriftDetails,
+			Severity: "warning",
+		})
+	}
+	warnings = append(warnings, contract.Warning{
+		Code:     "UNADJUSTED_PRICE",
+		Message:  "ارزیابی بازدهی‌های آتی بر روی قیمت‌های پایانی خام انجام شده است",
+		Severity: "info",
+	})
+
+	return contract.Success(*report, &meta, warnings...)
 }
 

@@ -25,6 +25,8 @@ import {
   BacktestRequest,
   BacktestResult,
   StrategyInfo,
+  SelfVerificationReport,
+  VerifyRequest,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -62,6 +64,7 @@ declare global {
           AskLMStudio: (req: AskRequest) => Promise<EnvelopeResponse<AskResponse>>;
           GetBacktestStrategies: () => Promise<EnvelopeResponse<StrategyInfo[]>>;
           RunBacktest: (req: BacktestRequest) => Promise<EnvelopeResponse<BacktestResult>>;
+          RunPredictThenVerify: (req: VerifyRequest) => Promise<EnvelopeResponse<SelfVerificationReport>>;
         };
       };
     };
@@ -1914,6 +1917,92 @@ export async function runBacktestIPC(req: BacktestRequest): Promise<EnvelopeResp
     },
     meta: {
       source: 'backtest_engine_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [
+      {
+        code: 'UNADJUSTED_PRICE',
+        message: 'قیمت‌ها و محاسبات تاریخی بدون تعدیل شرکتی هستند',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}
+
+/**
+ * Runs daily self-verification (Predict-then-Verify) on a formula.
+ */
+export async function runPredictThenVerifyIPC(req: VerifyRequest): Promise<EnvelopeResponse<SelfVerificationReport>> {
+  if (window.go?.desktop?.Service?.RunPredictThenVerify) {
+    return await window.go.desktop.Service.RunPredictThenVerify(req);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      formula_id: req.formula_id || 'builtin_alpha_01',
+      formula_name: 'فرمول ترکیبی مومنتوم و قدرت خریدار (SMA20 + BuyerPower)',
+      mode: req.mode || 'REPLAY',
+      cutoff_date: req.cutoff_date || '1403/10/24',
+      snapshot_hash: '3f8b89d429a1738c8230b42f1837c7329528d22359483c61d56e9f2982d1c67e',
+      horizons: {
+        1: {
+          horizon_days: 1,
+          target_date: '1403/10/25',
+          spearman_correlation: 0.082,
+          top_decile_return_pct: 1.45,
+          bottom_decile_return_pct: -0.62,
+          long_short_spread_pct: 2.07,
+          equal_weight_market_return_pct: 0.38,
+          excess_return_over_market_pct: 1.07,
+          random_selection_return_pct: 0.41,
+          excess_return_over_random_pct: 1.04,
+          symbols_evaluated: 5,
+        },
+        3: {
+          horizon_days: 3,
+          target_date: '1403/10/27',
+          spearman_correlation: 0.064,
+          top_decile_return_pct: 3.12,
+          bottom_decile_return_pct: -1.15,
+          long_short_spread_pct: 4.27,
+          equal_weight_market_return_pct: 0.85,
+          excess_return_over_market_pct: 2.27,
+          random_selection_return_pct: 0.92,
+          excess_return_over_random_pct: 2.20,
+          symbols_evaluated: 5,
+        },
+        5: {
+          horizon_days: 5,
+          target_date: '1403/10/29',
+          spearman_correlation: 0.051,
+          top_decile_return_pct: 4.80,
+          bottom_decile_return_pct: -1.80,
+          long_short_spread_pct: 6.60,
+          equal_weight_market_return_pct: 1.20,
+          excess_return_over_market_pct: 3.60,
+          random_selection_return_pct: 1.35,
+          excess_return_over_random_pct: 3.45,
+          symbols_evaluated: 5,
+        },
+      },
+      rolling_ic: 0.064,
+      drift_status: 'HEALTHY',
+      drift_warning: false,
+      drift_details: 'همبستگی رتبه‌ای پیش‌بینی با بازدهی محقق‌شده در محدوده نرمال قرار دارد.',
+      verified_at: new Date().toISOString(),
+      statutory_disclaimer:
+        'کلیه آزمون‌های خودسنجی روزانه (Predict-then-Verify)، ضرایب همبستگی رتبه‌ای اسپیرمن و تفکیک بازدهی‌های آتی صرفاً جهت پایش سلامت الگوریتم و کشف پدیده Drift در سامانه‌های کمی بوده و به هیچ وجه سیگنال خرید/فروش، تضمین بازدهی آتی یا توصیه سرمایه‌گذاری تلقی نمی‌شوند.',
+    },
+    meta: {
+      source: 'predict_verify_mock',
       fetched_at: new Date().toISOString(),
       timezone: 'Asia/Tehran',
       calendar: 'solar_hijri',
