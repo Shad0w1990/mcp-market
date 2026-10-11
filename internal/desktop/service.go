@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"mcp-market/internal/analysis/backtest"
+	"mcp-market/internal/analysis/events"
 	"mcp-market/internal/analysis/features"
 	"mcp-market/internal/analysis/formula"
 	"mcp-market/internal/analysis/formulalab"
@@ -80,6 +81,7 @@ type Service struct {
 	macroProvider    macro.Provider
 	ideaCrawler      *ideaminer.Crawler
 	ideaSources      []ideaminer.IdeaSource
+	eventEngine      *events.Engine
 }
 
 // NewService creates a new desktop service instance.
@@ -116,7 +118,15 @@ func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
 		macroProvider:    macro.NewMemoryProvider(),
 		ideaCrawler:      ideaminer.NewCrawler(),
 		ideaSources:      ideaminer.DefaultSources(),
+		eventEngine:      events.NewEngine(),
 	}
+}
+
+// SetEventEngine allows injecting a custom or mock EventEngine for testing.
+func (s *Service) SetEventEngine(e *events.Engine) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.eventEngine = e
 }
 
 // SetIdeaCrawler allows injecting a custom or mock IdeaCrawler for testing.
@@ -1948,3 +1958,44 @@ func (s *Service) EvaluatePersianEmbeddings() contract.Response[ideaminer.Embedd
 	meta := contract.NewMeta("nomic_embed_persian_benchmark")
 	return contract.Success(res, &meta)
 }
+
+// GetEventStudyReport returns descriptive historical event study statistics and active risk context (P3 L2-3).
+func (s *Service) GetEventStudyReport() contract.Response[events.EventStudyReport] {
+	s.mu.RLock()
+	eng := s.eventEngine
+	s.mu.RUnlock()
+
+	if eng == nil {
+		eng = events.NewEngine()
+	}
+
+	report := eng.GenerateReport(context.Background())
+	meta := contract.NewMeta("event_study_report")
+	meta.Calendar = "shamsi"
+
+	warnings := []contract.Warning{
+		{
+			Code:     "DESCRIPTIVE_ONLY",
+			Message:  "مطالعه رویدادها کاملاً توصیفی است و پرچم‌های ریسک منحصراً سناریوی استرس‌تست هستند",
+			Severity: "info",
+		},
+	}
+
+	return contract.Success(report, &meta, warnings...)
+}
+
+// GetRiskFlags returns the current active geopolitical, regulatory, and market regime risk flags.
+func (s *Service) GetRiskFlags() contract.Response[[]events.RiskFlag] {
+	s.mu.RLock()
+	eng := s.eventEngine
+	s.mu.RUnlock()
+
+	if eng == nil {
+		eng = events.NewEngine()
+	}
+
+	flags := eng.GetRiskFlags(context.Background())
+	meta := contract.NewMeta("risk_flags")
+	return contract.Success(flags, &meta)
+}
+

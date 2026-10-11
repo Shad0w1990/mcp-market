@@ -35,6 +35,8 @@ import {
   MinedIdeasResult,
   MineIdeasRequest,
   EmbeddingBenchmarkResult,
+  EventStudyReport,
+  RiskFlag,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -80,6 +82,8 @@ declare global {
           GetIdeaSources: () => Promise<EnvelopeResponse<IdeaSource[]>>;
           MineIdeas: (req: MineIdeasRequest) => Promise<EnvelopeResponse<MinedIdeasResult>>;
           EvaluatePersianEmbeddings: () => Promise<EnvelopeResponse<EmbeddingBenchmarkResult>>;
+          GetEventStudyReport: () => Promise<EnvelopeResponse<EventStudyReport>>;
+          GetRiskFlags: () => Promise<EnvelopeResponse<RiskFlag[]>>;
         };
       };
     };
@@ -2734,4 +2738,194 @@ export async function evaluatePersianEmbeddingsIPC(): Promise<EnvelopeResponse<E
     error: null,
   };
 }
+
+/**
+ * Fetches descriptive historical event study metrics and current risk context (P3 Levels 2 & 3).
+ */
+export async function fetchEventStudyReportIPC(): Promise<EnvelopeResponse<EventStudyReport>> {
+  if (window.go?.desktop?.Service?.GetEventStudyReport) {
+    return await window.go.desktop.Service.GetEventStudyReport();
+  }
+
+  // Standalone Vite mock data
+  const now = new Date();
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      studies: [
+        {
+          category: 'FX_POLICY',
+          title: 'تعدیل نرخ تسعیر ارز و نیما',
+          event_count: 14,
+          mean_car: 5.4,
+          median_car: 4.8,
+          win_rate_pct: 78.5,
+          overlapping_count: 2,
+        },
+        {
+          category: 'DIVIDEND_CAPITAL',
+          title: 'تجدید ارزیابی دارایی‌ها و افزایش سرمایه',
+          event_count: 16,
+          mean_car: 7.2,
+          median_car: 6.5,
+          win_rate_pct: 81.2,
+          overlapping_count: 4,
+        },
+        {
+          category: 'INTEREST_RATE_SHIFT',
+          title: 'تغییر نرخ بهره و گواهی سپرده',
+          event_count: 12,
+          mean_car: -3.9,
+          median_car: -3.5,
+          win_rate_pct: 25.0,
+          overlapping_count: 1,
+        },
+        {
+          category: 'ENERGY_RATIONING',
+          title: 'محدودیت گاز و برق صنایع',
+          event_count: 8,
+          mean_car: -4.8,
+          median_car: -4.2,
+          win_rate_pct: 22.0,
+          overlapping_count: 3,
+          sample_warning: 'نمونه ناکافی (کمتر از ۱۰ رویداد مستقل)',
+        },
+        {
+          category: 'COMMODITY_SHOCK',
+          title: 'شوک قیمت جهانی کامودیتی‌ها',
+          event_count: 6,
+          mean_car: 3.1,
+          median_car: 2.8,
+          win_rate_pct: 66.7,
+          overlapping_count: 1,
+          sample_warning: 'نمونه ناکافی (کمتر از ۱۰ رویداد مستقل)',
+        },
+      ],
+      active_risk_flags: [
+        {
+          id: 'flag-geo-01',
+          title: 'تنش‌های منطقه‌ای خاورمیانه و افزایش نرخ بیمه کشتیرانی',
+          type: 'GEOPOLITICAL',
+          severity: 'HIGH',
+          active_since: new Date(now.getTime() - 48 * 3600 * 1000).toISOString(),
+          effective_trading_session: 'NEXT_TRADING_SESSION',
+          is_stress_test_only: true,
+          scenario_description:
+            'سناریوی استرس‌تست: رشد موقت نرخ نفت و طلای جهانی در مقابل احتیاط و خروج نقدینگی خرد در سهام',
+          estimated_market_shock_pct: -3.5,
+        },
+        {
+          id: 'flag-gas-rationing',
+          title: 'شروع زودهنگام محدودیت گاز صنایع سنگین',
+          type: 'REGULATORY',
+          severity: 'MEDIUM',
+          active_since: new Date(now.getTime() - 24 * 3600 * 1000).toISOString(),
+          effective_trading_session: 'SAME_DAY',
+          is_stress_test_only: true,
+          scenario_description:
+            'سناریوی استرس‌تست: کاهش تولید کوارتر چهارم در صنایع فولاد و متانول',
+          estimated_market_shock_pct: -2.0,
+        },
+      ],
+      recent_events: [
+        {
+          id: 'evt-fx-1402',
+          title: 'ابلاغ نرخ تسعیر ارز بانک‌ها و پتروشیمی‌ها بر مبنای ۳۷۵۰۰ تومان',
+          category: 'FX_POLICY',
+          date: '1402/10/15',
+          sector: 'بانک‌ها و پتروشیمی',
+          affected_symbols: ['وبملت', 'شپدیس', 'نوری'],
+          event_window_days: 5,
+          abnormal_return_pct: 2.85,
+          cumulative_abnormal_return_pct: 5.4,
+          is_overlapping: false,
+          sample_count: 14,
+          is_statistically_significant: true,
+        },
+        {
+          id: 'evt-gas-winter',
+          title: 'قطع گاز خوراک و سوخت صنایع پتروشیمی و فولاد در فصل سرما',
+          category: 'ENERGY_RATIONING',
+          date: '1402/11/02',
+          sector: 'فلزات اساسی و پتروشیمی',
+          affected_symbols: ['فولاد', 'زاگرس', 'پردیس'],
+          event_window_days: 5,
+          abnormal_return_pct: -3.2,
+          cumulative_abnormal_return_pct: -4.8,
+          is_overlapping: true,
+          sample_count: 8,
+          is_statistically_significant: false,
+        },
+        {
+          id: 'evt-rate-hike',
+          title: 'انتشار گواهی سپرده خاص ۳۰ درصدی توسط شبکه بانکی',
+          category: 'INTEREST_RATE_SHIFT',
+          date: '1402/11/11',
+          sector: 'کل بازار',
+          affected_symbols: ['فولاد', 'فملی', 'شستا', 'خودرو'],
+          event_window_days: 5,
+          abnormal_return_pct: -2.1,
+          cumulative_abnormal_return_pct: -3.9,
+          is_overlapping: false,
+          sample_count: 12,
+          is_statistically_significant: true,
+        },
+        {
+          id: 'evt-capital-reval',
+          title: 'تأیید مجوز تجدید ارزیابی دارایی‌های هلدینگ‌ها و خودروسازان',
+          category: 'DIVIDEND_CAPITAL',
+          date: '1402/12/04',
+          sector: 'خودرو و چندرشته‌ای',
+          affected_symbols: ['خودرو', 'خساپا', 'وغدیر'],
+          event_window_days: 5,
+          abnormal_return_pct: 4.1,
+          cumulative_abnormal_return_pct: 7.2,
+          is_overlapping: true,
+          sample_count: 16,
+          is_statistically_significant: true,
+        },
+      ],
+      statutory_disclaimer:
+        'مطالعه رویدادهای گذشته (Event Study) و بازده غیرعادی (AR/CAR) صرفاً تحلیلی آماری و توصیفی از داده‌های تاریخی بوده و به هیچ‌وجه سیگنال پیش‌بینی، تضمین تکرار یا توصیه معاملاتی تلقی نمی‌شود. پرچم‌های ریسک و رویدادهای نظامی/ژئوپلیتیک پدیده‌های نادر آماری بوده و منحصراً به عنوان زمینه سناریوهای استرس‌تست نمایش داده می‌شوند و هرگز وارد امتیازدهی مستقیم سهام نمی‌گردند.',
+    },
+    meta: {
+      source: 'event_study_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [
+      {
+        code: 'DESCRIPTIVE_ONLY',
+        message: 'مطالعه رویدادها صرفاً جنبه توصیفی دارد',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}
+
+/**
+ * Fetches current active risk flags.
+ */
+export async function fetchRiskFlagsIPC(): Promise<EnvelopeResponse<RiskFlag[]>> {
+  if (window.go?.desktop?.Service?.GetRiskFlags) {
+    return await window.go.desktop.Service.GetRiskFlags();
+  }
+
+  const res = await fetchEventStudyReportIPC();
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: res.data ? res.data.active_risk_flags : [],
+    meta: res.meta,
+    warnings: [],
+    error: null,
+  };
+}
+
 

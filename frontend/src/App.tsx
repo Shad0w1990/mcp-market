@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BacktestView } from './components/BacktestView';
 import { CodalView } from './components/CodalView';
+import { EventStudyView } from './components/EventStudyView';
 import { FeatureLibrary } from './components/FeatureLibrary';
 import { FormulaLab } from './components/FormulaLab';
 import { FundamentalsView } from './components/FundamentalsView';
@@ -28,6 +29,7 @@ type ActiveTab =
   | 'researchlab'
   | 'macro'
   | 'ideaminer'
+  | 'eventstudy'
   | 'selfverify'
   | 'codal'
   | 'lmstudio'
@@ -158,6 +160,12 @@ export const App: React.FC = () => {
           💡 ایده‌کاوی هوشمند (Miner)
         </button>
         <button
+          className={`btn ${activeTab === 'eventstudy' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('eventstudy')}
+        >
+          📅 رویدادها و ریسک (P3 L2-3)
+        </button>
+        <button
           className={`btn ${activeTab === 'selfverify' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('selfverify')}
         >
@@ -232,6 +240,7 @@ export const App: React.FC = () => {
         {activeTab === 'researchlab' && <ResearchLabView />}
         {activeTab === 'macro' && <MacroView />}
         {activeTab === 'ideaminer' && <IdeaMinerView />}
+        {activeTab === 'eventstudy' && <EventStudyView />}
         {activeTab === 'selfverify' && <SelfVerificationView />}
         {activeTab === 'codal' && (
           <CodalView

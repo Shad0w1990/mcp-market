@@ -937,3 +937,56 @@ export interface EmbeddingBenchmarkResult {
   is_qualified: boolean;
   statutory_disclaimer: string;
 }
+
+export type EventCategory =
+  | 'DIVIDEND_CAPITAL'
+  | 'FX_POLICY'
+  | 'ENERGY_RATIONING'
+  | 'GEOPOLITICAL_STRESS'
+  | 'INTEREST_RATE_SHIFT'
+  | 'COMMODITY_SHOCK';
+
+export interface HistoricalEvent {
+  id: string;
+  title: string;
+  category: EventCategory;
+  date: string;
+  sector: string;
+  affected_symbols: string[];
+  event_window_days: number;
+  abnormal_return_pct: number;
+  cumulative_abnormal_return_pct: number;
+  is_overlapping: boolean;
+  sample_count: number;
+  is_statistically_significant: boolean;
+}
+
+export interface EventStudySummary {
+  category: EventCategory;
+  title: string;
+  event_count: number;
+  mean_car: number;
+  median_car: number;
+  win_rate_pct: number;
+  overlapping_count: number;
+  sample_warning?: string;
+}
+
+export interface RiskFlag {
+  id: string;
+  title: string;
+  type: string;
+  severity: string;
+  active_since: string;
+  effective_trading_session: string;
+  is_stress_test_only: boolean;
+  scenario_description: string;
+  estimated_market_shock_pct: number;
+}
+
+export interface EventStudyReport {
+  studies: EventStudySummary[];
+  active_risk_flags: RiskFlag[];
+  recent_events: HistoricalEvent[];
+  statutory_disclaimer: string;
+}

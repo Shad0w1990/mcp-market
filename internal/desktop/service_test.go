@@ -875,3 +875,35 @@ func TestService_IdeaMinerIPC(t *testing.T) {
 	}
 }
 
+func TestService_EventStudyIPC(t *testing.T) {
+	svc := NewService(config.DefaultConfig(), nil)
+
+	// 1. GetEventStudyReport
+	resReport := svc.GetEventStudyReport()
+	if resReport.Status != contract.StatusSuccess {
+		t.Fatalf("GetEventStudyReport failed: %v", resReport.Error)
+	}
+	if len(resReport.Data.Studies) == 0 {
+		t.Errorf("expected studies in report, got 0")
+	}
+	if len(resReport.Data.ActiveRiskFlags) == 0 {
+		t.Errorf("expected active risk flags, got 0")
+	}
+	if resReport.Data.StatutoryDisclaimer == "" {
+		t.Errorf("expected statutory disclaimer in event study report")
+	}
+
+	// 2. GetRiskFlags
+	resFlags := svc.GetRiskFlags()
+	if resFlags.Status != contract.StatusSuccess {
+		t.Fatalf("GetRiskFlags failed: %v", resFlags.Error)
+	}
+	if resFlags.Data == nil || len(*resFlags.Data) == 0 {
+		t.Errorf("expected at least 1 risk flag")
+	}
+	for _, f := range *resFlags.Data {
+		if !f.IsStressTestOnly {
+			t.Errorf("flag %s must have IsStressTestOnly=true", f.ID)
+		}
+	}
+}
