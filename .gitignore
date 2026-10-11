@@ -22,3 +22,7 @@ go.work
 .codebase-memory/
 graphify-out/
 
+# Scratch & probes
+scratch/
+probe_findings.json
+research_probe.py
