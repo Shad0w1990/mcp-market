@@ -18,6 +18,8 @@ const (
 	CategoryVolume      FeatureCategory = "volume"
 	CategoryMoneyFlow   FeatureCategory = "money_flow"
 	CategoryStatistical FeatureCategory = "statistical"
+	CategoryCautionary  FeatureCategory = "cautionary"
+	CategoryOrderBook   FeatureCategory = "orderbook"
 	CategoryFundamental FeatureCategory = "fundamental"
 )
 
@@ -89,6 +91,8 @@ type FeatureDef struct {
 	WarmupBars  int             `json:"warmup_bars"` // Minimum number of bars before producing a valid value
 	Unit        string          `json:"unit"`        // Unit/scale: "ratio", "percent", "price", "volume", "zscore"
 	Description string          `json:"description"` // Technical description
+	ForwardOnly bool            `json:"forward_only,omitempty"` // true if feature can only be evaluated forward (e.g. order book)
+	Tags        []string        `json:"tags,omitempty"`
 	Compute     ComputeFunc     `json:"-"`
 }
 

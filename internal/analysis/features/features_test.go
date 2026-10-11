@@ -129,6 +129,31 @@ func TestFeatureComputationsAndWarmup(t *testing.T) {
 		{"vol_sma_20", 20},
 		{"vol_zscore_20", 20},
 		{"buyer_power_ratio", 1},
+		// Stage 2 to 5 Advanced Features
+		{"dema_20", 39},
+		{"hma_20", 23},
+		{"kama_20", 20},
+		{"donchian_mid_20", 20},
+		{"keltner_mid_20", 21},
+		{"ichimoku_tenkan", 9},
+		{"supertrend_10_3", 11},
+		{"parabolic_sar", 2},
+		{"aroon_osc_25", 25},
+		{"ppo_12_26", 26},
+		{"stoch_rsi_14", 29},
+		{"ulcer_index_14", 14},
+		{"rolling_mdd_20", 20},
+		{"parkinson_vol_20", 20},
+		{"garman_klass_vol_20", 20},
+		{"cmf_20", 20},
+		{"mfi_14", 15},
+		{"ad_line", 1},
+		{"force_index_13", 13},
+		{"last_to_close_spread", 1},
+		{"return_skewness_20", 21},
+		{"return_kurtosis_20", 21},
+		{"return_autocorr_20", 22},
+		{"limit_touch_count_20", 20},
 	}
 
 	for _, tt := range tests {
@@ -166,7 +191,11 @@ func TestPointInTimeMonotonicity(t *testing.T) {
 	bars60 := generateSyntheticBars(60)
 
 	reg := features.DefaultRegistry()
-	featuresToTest := []string{"sma_20", "wma_20", "reg_slope_20", "rsi_14", "atr_14", "realized_vol_20", "vol_zscore_20", "buyer_power_ratio"}
+	featuresToTest := []string{
+		"sma_20", "wma_20", "reg_slope_20", "rsi_14", "atr_14", "realized_vol_20", "vol_zscore_20", "buyer_power_ratio",
+		"hma_20", "kama_20", "ichimoku_tenkan", "supertrend_10_3", "parabolic_sar", "cmf_20", "mfi_14",
+		"last_to_close_spread", "return_skewness_20",
+	}
 
 	for _, id := range featuresToTest {
 		t.Run(id, func(t *testing.T) {
