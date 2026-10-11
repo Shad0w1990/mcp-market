@@ -2,8 +2,10 @@ package desktop
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -309,5 +311,91 @@ func TestService_GetSymbolDetails(t *testing.T) {
 		t.Errorf("Expected UNADJUSTED_PRICE warning in response")
 	}
 }
+
+func TestService_GetTechnicalAnalysis(t *testing.T) {
+	// 1. Validation test on empty symbol
+	svcNil := NewService(config.DefaultConfig(), nil)
+	resEmpty := svcNil.GetTechnicalAnalysis("   ", nil)
+	if resEmpty.Status != contract.StatusError || resEmpty.Error.Code != contract.ErrInvalidArgument {
+		t.Errorf("Expected INVALID_ARGUMENT on empty symbol, got %v", resEmpty.Error)
+	}
+
+	// 2. Nil client test
+	resNilClient := svcNil.GetTechnicalAnalysis("فولاد", nil)
+	if resNilClient.Status != contract.StatusError || resNilClient.Error.Code != contract.ErrInternal {
+		t.Errorf("Expected INTERNAL error on nil client, got %v", resNilClient.Error)
+	}
+
+	// 3. Mock TSETMC server test with candle history
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/api/Instrument/GetInstrumentSearch/فولاد":
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"instrumentSearch":[{"insCode":"46348559193224090","lVal18AFC":"فولاد","lVal30":"فولاد مبارکه اصفهان"}]}`))
+		case r.URL.Path == "/api/ClosingPrice/GetClosingPriceDailyList/46348559193224090/100":
+			w.WriteHeader(http.StatusOK)
+			// Generate 40 daily records
+			var items []string
+			for i := 40; i >= 1; i-- {
+				items = append(items, fmt.Sprintf(
+					`{"dEven":202610%02d,"pClosing":%d,"pDrCotVal":%d,"priceYesterday":%d,"priceFirst":%d,"priceMin":%d,"priceMax":%d,"qTotTran5J":1000000,"qTotCap":5000000000}`,
+					i, 5000+i*10, 5005+i*10, 4995+i*10, 4998+i*10, 4990+i*10, 5020+i*10,
+				))
+			}
+			_, _ = w.Write([]byte(fmt.Sprintf(`{"closingPriceDailyList":[%s]}`, strings.Join(items, ","))))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"error":"not found"}`))
+		}
+	}))
+	defer server.Close()
+
+	opts := tsetmc.DefaultClientOptions()
+	opts.BaseURL = server.URL
+	opts.RequestTimeout = 2 * time.Second
+	client := tsetmc.NewClient(opts)
+
+	svc := NewService(config.DefaultConfig(), client)
+	res := svc.GetTechnicalAnalysis("فولاد", nil)
+
+	if res.Status != contract.StatusSuccess {
+		t.Fatalf("Expected status success, got %v (error: %v)", res.Status, res.Error)
+	}
+	if res.Data == nil {
+		t.Fatal("Expected non-nil AnalysisResult")
+	}
+	if res.Data.Symbol != "فولاد" {
+		t.Errorf("Expected symbol 'فولاد', got %q", res.Data.Symbol)
+	}
+	if res.Data.CandleCount != 40 {
+		t.Errorf("Expected 40 candles, got %d", res.Data.CandleCount)
+	}
+	if res.Data.Latest.RSI == nil {
+		t.Errorf("Expected RSI value after 40 candles")
+	}
+	if res.Data.Latest.MACD == nil || res.Data.Latest.MACD.MACD == nil {
+		t.Errorf("Expected MACD value after 40 candles")
+	}
+	if res.Data.Latest.BollingerBands == nil || res.Data.Latest.BollingerBands.Middle == nil {
+		t.Errorf("Expected Bollinger Bands after 40 candles")
+	}
+	if len(res.Data.RecentSeries) == 0 {
+		t.Errorf("Expected RecentSeries bars")
+	}
+
+	// Verify UNADJUSTED_PRICE warning
+	foundWarning := false
+	for _, w := range res.Warnings {
+		if w.Code == "UNADJUSTED_PRICE" {
+			foundWarning = true
+			break
+		}
+	}
+	if !foundWarning {
+		t.Errorf("Expected UNADJUSTED_PRICE warning")
+	}
+}
+
 
 

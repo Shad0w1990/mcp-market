@@ -325,5 +325,81 @@ export interface SymbolDetailsData {
   history?: HistoryDailyRecord[] | null;
 }
 
+export interface IndicatorConfig {
+  sma_periods?: number[];
+  ema_periods?: number[];
+  rsi_period?: number;
+  macd_fast?: number;
+  macd_slow?: number;
+  macd_signal?: number;
+  bb_period?: number;
+  bb_std_dev_mult?: number;
+  atr_period?: number;
+  volume_sma_period?: number;
+  price_source?: 'closing' | 'last_trade';
+}
+
+export interface BollingerValue {
+  upper?: number | null;
+  middle?: number | null;
+  lower?: number | null;
+  bandwidth?: number | null;
+  percent_b?: number | null;
+}
+
+export interface MACDValue {
+  macd?: number | null;
+  signal?: number | null;
+  histogram?: number | null;
+}
+
+export interface VolumeAnalysis {
+  current_volume: number;
+  average_volume?: number | null;
+  volume_ratio?: number | null;
+}
+
+export interface LatestSummary {
+  date: string;
+  date_shamsi: string;
+  close: number;
+  price_change_percent?: number | null;
+  sma: Record<string, number | null>;
+  ema: Record<string, number | null>;
+  rsi?: number | null;
+  macd?: MACDValue | null;
+  bollinger_bands?: BollingerValue | null;
+  atr?: number | null;
+  volume?: VolumeAnalysis | null;
+}
+
+export interface BarAnalysis {
+  date: string;
+  date_shamsi: string;
+  close: number;
+  price_change_percent?: number | null;
+  sma?: Record<string, number | null>;
+  ema?: Record<string, number | null>;
+  rsi?: number | null;
+  macd?: MACDValue | null;
+  bollinger_bands?: BollingerValue | null;
+  atr?: number | null;
+  volume?: VolumeAnalysis | null;
+}
+
+export interface TechnicalAnalysisResult {
+  symbol: string;
+  ins_code: string;
+  candle_count: number;
+  is_adjusted: boolean;
+  price_source_used: string;
+  config_used: IndicatorConfig;
+  latest: LatestSummary;
+  recent_series: BarAnalysis[];
+  warmup_notes?: string[];
+  disclaimer: string;
+}
+
+
 
 

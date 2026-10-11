@@ -5,11 +5,12 @@ import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
 import { SymbolDetailView } from './components/SymbolDetailView';
 import { SymbolSearch } from './components/SymbolSearch';
+import { TechnicalAnalysisView } from './components/TechnicalAnalysisView';
 import { WatchlistView } from './components/WatchlistView';
 import { fetchHealth } from './services/wailsBridge';
 import { EnvelopeResponse, HealthData } from './types/envelope';
 
-type ActiveTab = 'overview' | 'watchlist' | 'symboldetail' | 'formulalab' | 'features' | 'fundamentals';
+type ActiveTab = 'overview' | 'watchlist' | 'symboldetail' | 'technical' | 'formulalab' | 'features' | 'fundamentals';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -20,6 +21,11 @@ export const App: React.FC = () => {
   const handleSelectSymbol = (sym: string) => {
     setSelectedSymbol(sym);
     setActiveTab('symboldetail');
+  };
+
+  const handleNavigateToTechnical = (sym: string) => {
+    setSelectedSymbol(sym);
+    setActiveTab('technical');
   };
 
   const loadHealth = async () => {
@@ -88,6 +94,12 @@ export const App: React.FC = () => {
           🔍 صفحه نماد ({selectedSymbol || 'انتخابی'})
         </button>
         <button
+          className={`btn ${activeTab === 'technical' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('technical')}
+        >
+          📈 تحلیل تکنیکال (Technical)
+        </button>
+        <button
           className={`btn ${activeTab === 'formulalab' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('formulalab')}
         >
@@ -125,6 +137,13 @@ export const App: React.FC = () => {
           <SymbolDetailView
             initialSymbol={selectedSymbol || 'فولاد'}
             onBack={() => setActiveTab('watchlist')}
+            onNavigateToTechnical={handleNavigateToTechnical}
+          />
+        )}
+        {activeTab === 'technical' && (
+          <TechnicalAnalysisView
+            initialSymbol={selectedSymbol || 'فولاد'}
+            onNavigateToSymbol={handleSelectSymbol}
           />
         )}
         {activeTab === 'formulalab' && <FormulaLab />}

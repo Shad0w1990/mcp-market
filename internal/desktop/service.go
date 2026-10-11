@@ -12,6 +12,7 @@ import (
 	"mcp-market/internal/analysis/features"
 	"mcp-market/internal/analysis/formulalab"
 	"mcp-market/internal/analysis/fundamentals"
+	"mcp-market/internal/analysis/technical"
 	"mcp-market/internal/config"
 	"mcp-market/internal/contract"
 	"mcp-market/internal/provider/tsetmc"
@@ -659,6 +660,118 @@ func (s *Service) GetSymbolDetails(symbol string) contract.Response[SymbolDetail
 		contract.Warning{
 			Code:     "UNADJUSTED_PRICE",
 			Message:  "قیمت‌ها و تاریخچه معاملاتی بدون تعدیل شرکتی هستند",
+			Severity: "info",
+		},
+	)
+}
+
+// GetTechnicalAnalysis executes the deterministic technical analysis engine on recent candles of a symbol.
+func (s *Service) GetTechnicalAnalysis(symbol string, cfg *technical.IndicatorConfig) contract.Response[technical.AnalysisResult] {
+	trimmed := strings.TrimSpace(symbol)
+	if trimmed == "" {
+		return makeErrorResponse[technical.AnalysisResult](
+			contract.ErrInvalidArgument,
+			"نماد یا شناسه ورودی نمی‌تواند خالی باشد (Symbol or ins_code must not be empty)",
+			false,
+			map[string]any{"symbol": symbol},
+		)
+	}
+
+	if s.tsetmcClient == nil {
+		return makeErrorResponse[technical.AnalysisResult](
+			contract.ErrInternal,
+			"کلاینت ارائه‌دهنده بازار راه‌اندازی نشده است (TSETMC client not initialized)",
+			false,
+			nil,
+		)
+	}
+
+	configToUse := technical.DefaultConfig()
+	if cfg != nil {
+		configToUse = *cfg
+	}
+
+	s.mu.RLock()
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	ctx, cancel := context.WithTimeout(parentCtx, 15*time.Second)
+	defer cancel()
+
+	// 1. Resolve insCode
+	insCode, err := s.tsetmcClient.ResolveInsCode(ctx, trimmed)
+	if err != nil {
+		return makeErrorResponse[technical.AnalysisResult](
+			contract.ErrNotFound,
+			fmt.Sprintf("شناسه نماد «%s» یافت نشد: %v", trimmed, err),
+			false,
+			map[string]any{"symbol": trimmed},
+		)
+	}
+
+	// 2. Fetch up to 100 daily candles for robust warmup
+	hist, err := s.tsetmcClient.GetSymbolHistory(ctx, insCode, 100)
+	if err != nil {
+		return makeErrorResponse[technical.AnalysisResult](
+			contract.ErrUpstreamUnavailable,
+			fmt.Sprintf("خطا در دریافت تاریخچه کندل‌ها: %v", err),
+			true,
+			map[string]any{"symbol": trimmed, "ins_code": insCode},
+		)
+	}
+	if len(hist.Records) == 0 {
+		return makeErrorResponse[technical.AnalysisResult](
+			contract.ErrDataUnavailable,
+			fmt.Sprintf("هیچ کندل معاملاتی برای نماد «%s» یافت نشد", trimmed),
+			false,
+			map[string]any{"symbol": trimmed, "ins_code": insCode},
+		)
+	}
+
+	// 3. Convert tsetmc.HistoryDailyRecord to technical.Candle
+	rawCandles := make([]technical.Candle, 0, len(hist.Records))
+	for _, r := range hist.Records {
+		rawCandles = append(rawCandles, technical.Candle{
+			Date:           r.DateGregorian,
+			DateShamsi:     r.DateShamsi,
+			DateRaw:        r.DateRaw,
+			Open:           r.FirstPrice,
+			High:           r.MaxPrice,
+			Low:            r.MinPrice,
+			Close:          r.ClosingPrice,
+			LastTrade:      r.LastTradePrice,
+			YesterdayPrice: r.YesterdayPrice,
+			Volume:         r.TradeVolume,
+			Value:          r.TradeValue,
+		})
+	}
+
+	// 4. Run deterministic technical analysis engine
+	analysisRes, err := technical.RunAnalysis(trimmed, insCode, rawCandles, configToUse)
+	if err != nil {
+		return makeErrorResponse[technical.AnalysisResult](
+			contract.ErrInternal,
+			fmt.Sprintf("خطا در محاسبه اندیکاتورهای تکنیکال: %v", err),
+			false,
+			map[string]any{"symbol": trimmed, "ins_code": insCode},
+		)
+	}
+
+	meta := contract.NewMeta("technical_analysis_engine")
+	meta.Calendar = "solar_hijri"
+	meta.Timezone = "Asia/Tehran"
+	meta.Units["ins_code"] = "string_numeric_id"
+	meta.Units["price"] = "IRR"
+
+	return contract.Success(
+		*analysisRes,
+		&meta,
+		contract.Warning{
+			Code:     "UNADJUSTED_PRICE",
+			Message:  "کلیه محاسبات اندیکاتورها و میانگین‌ها بر روی داده‌های خام و بدون تعدیل شرکتی انجام شده‌اند",
 			Severity: "info",
 		},
 	)

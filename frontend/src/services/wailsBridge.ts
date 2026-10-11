@@ -4,9 +4,11 @@ import {
   FeatureDef,
   FundamentalsSummary,
   HealthData,
+  IndicatorConfig,
   ManagedFormula,
   SearchSymbolsOutput,
   SymbolDetailsData,
+  TechnicalAnalysisResult,
   Watchlist,
   WatchlistItemData,
 } from '../types/envelope';
@@ -32,6 +34,7 @@ declare global {
           RemoveSymbolFromWatchlist: (id: string, symbol: string) => Promise<EnvelopeResponse<Watchlist>>;
           GetWatchlistItems: (id: string) => Promise<EnvelopeResponse<WatchlistItemData[]>>;
           GetSymbolDetails: (symbol: string) => Promise<EnvelopeResponse<SymbolDetailsData>>;
+          GetTechnicalAnalysis: (symbol: string, cfg?: IndicatorConfig) => Promise<EnvelopeResponse<TechnicalAnalysisResult>>;
         };
       };
     };
@@ -716,4 +719,132 @@ export async function fetchSymbolDetailsIPC(symbol: string): Promise<EnvelopeRes
     error: null,
   };
 }
+
+/**
+ * Executes deterministic technical analysis on recent candles of a symbol.
+ */
+export async function fetchTechnicalAnalysisIPC(
+  symbol: string,
+  cfg?: IndicatorConfig
+): Promise<EnvelopeResponse<TechnicalAnalysisResult>> {
+  if (window.go?.desktop?.Service?.GetTechnicalAnalysis) {
+    return await window.go.desktop.Service.GetTechnicalAnalysis(symbol, cfg);
+  }
+
+  // Standalone dev preview
+  const defaultCfg: IndicatorConfig = {
+    sma_periods: [20, 50],
+    ema_periods: [12, 26],
+    rsi_period: 14,
+    macd_fast: 12,
+    macd_slow: 26,
+    macd_signal: 9,
+    bb_period: 20,
+    bb_std_dev_mult: 2.0,
+    atr_period: 14,
+    volume_sma_period: 20,
+    price_source: 'closing',
+    ...cfg,
+  };
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      symbol,
+      ins_code: '46348559193224090',
+      candle_count: 45,
+      is_adjusted: false,
+      price_source_used: defaultCfg.price_source || 'closing',
+      config_used: defaultCfg,
+      latest: {
+        date: '2026-10-11',
+        date_shamsi: '1405/07/20',
+        close: 5180,
+        price_change_percent: 2.16,
+        sma: {
+          sma_20: 5040,
+          sma_50: null,
+        },
+        ema: {
+          ema_12: 5110,
+          ema_26: 5020,
+        },
+        rsi: 58.4,
+        macd: {
+          macd: 42.5,
+          signal: 31.0,
+          histogram: 11.5,
+        },
+        bollinger_bands: {
+          upper: 5320,
+          middle: 5040,
+          lower: 4760,
+          bandwidth: 11.11,
+          percent_b: 0.75,
+        },
+        atr: 115.0,
+        volume: {
+          current_volume: 45000000,
+          average_volume: 34500000,
+          volume_ratio: 1.3,
+        },
+      },
+      recent_series: [
+        {
+          date: '2026-10-11',
+          date_shamsi: '1405/07/20',
+          close: 5180,
+          price_change_percent: 2.16,
+          rsi: 58.4,
+          macd: { macd: 42.5, signal: 31.0, histogram: 11.5 },
+          bollinger_bands: { upper: 5320, middle: 5040, lower: 4760, bandwidth: 11.11, percent_b: 0.75 },
+          atr: 115.0,
+        },
+        {
+          date: '2026-10-10',
+          date_shamsi: '1405/07/19',
+          close: 5090,
+          price_change_percent: 0.79,
+          rsi: 54.2,
+          macd: { macd: 36.0, signal: 28.1, histogram: 7.9 },
+          bollinger_bands: { upper: 5280, middle: 5020, lower: 4760, bandwidth: 10.36, percent_b: 0.63 },
+          atr: 110.0,
+        },
+        {
+          date: '2026-10-07',
+          date_shamsi: '1405/07/16',
+          close: 5040,
+          price_change_percent: 1.0,
+          rsi: 52.0,
+          macd: { macd: 31.5, signal: 26.2, histogram: 5.3 },
+          bollinger_bands: { upper: 5260, middle: 5005, lower: 4750, bandwidth: 10.19, percent_b: 0.57 },
+          atr: 108.0,
+        },
+      ],
+      warmup_notes: [
+        'SMA(50) به دلیل ناکافی بودن تعداد کندل‌های دریافتی (۴۵ کندل) در دوره گرم‌شدن قرار دارد و مقدار آن null است.',
+      ],
+      disclaimer: 'محاسبات تکنیکال صرفاً آماری و گذشته‌نگر بوده و هیچ‌گونه توصیه مالی، هدف قیمتی یا سیگنال خرید و فروش محسوب نمی‌شوند.',
+    },
+    meta: {
+      source: 'technical_analysis_engine',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: { ins_code: 'string_numeric_id', price: 'IRR' },
+    },
+    warnings: [
+      {
+        code: 'UNADJUSTED_PRICE',
+        message: 'کلیه محاسبات اندیکاتورها و میانگین‌ها بر روی داده‌های خام و بدون تعدیل شرکتی انجام شده‌اند',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}
+
 

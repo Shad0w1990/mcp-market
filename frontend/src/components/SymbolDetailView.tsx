@@ -5,11 +5,13 @@ import { SymbolDetailsData } from '../types/envelope';
 interface SymbolDetailViewProps {
   initialSymbol?: string;
   onBack?: () => void;
+  onNavigateToTechnical?: (symbol: string) => void;
 }
 
 export const SymbolDetailView: React.FC<SymbolDetailViewProps> = ({
   initialSymbol = 'فولاد',
   onBack,
+  onNavigateToTechnical,
 }) => {
   const [symbol, setSymbol] = useState<string>(initialSymbol);
   const [queryInput, setQueryInput] = useState<string>(initialSymbol);
@@ -113,6 +115,17 @@ export const SymbolDetailView: React.FC<SymbolDetailViewProps> = ({
           <button type="submit" className="btn btn-primary" style={{ padding: '6px 12px', fontSize: '13px' }} disabled={loading}>
             {loading ? 'در حال دریافت...' : 'نمایش'}
           </button>
+          {onNavigateToTechnical && (
+            <button
+              type="button"
+              className="btn btn-secondary"
+              style={{ padding: '6px 12px', fontSize: '13px' }}
+              onClick={() => onNavigateToTechnical(symbol)}
+              title="مشاهده تحلیل تکنیکال این نماد"
+            >
+              📈 تحلیل تکنیکال
+            </button>
+          )}
         </form>
       </div>
 
