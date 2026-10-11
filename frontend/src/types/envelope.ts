@@ -616,3 +616,112 @@ export interface AskResponse {
   mismatches: FactualMismatch[];
   statutory_disclaimer: string;
 }
+
+export interface FeeModel {
+  buy_fee_rate: number;
+  sell_fee_rate: number;
+  slippage_rate: number;
+  daily_price_limit_pct: number;
+}
+
+export interface TradeExecution {
+  id: string;
+  symbol: string;
+  sector: string;
+  side: 'BUY' | 'SELL';
+  date: string;
+  price: number;
+  shares: number;
+  gross_amount: number;
+  fee: number;
+  net_amount: number;
+  reason: string;
+  pnl?: number;
+  pnl_pct?: number;
+}
+
+export interface DailyEquity {
+  date: string;
+  cash: number;
+  holdings_value: number;
+  total_equity: number;
+  daily_return_pct: number;
+  drawdown_pct?: number;
+  benchmark_value: number;
+  benchmark_daily_return: number;
+  active_positions_count: number;
+}
+
+export interface PerformanceMetrics {
+  initial_capital: number;
+  final_equity: number;
+  total_return_pct: number;
+  cagr: number;
+  benchmark_return_pct: number;
+  alpha: number;
+  beta: number;
+  sharpe_ratio: number;
+  sortino_ratio: number;
+  max_drawdown_pct: number;
+  max_drawdown_days: number;
+  calmar_ratio: number;
+  total_trades: number;
+  winning_trades: number;
+  losing_trades: number;
+  win_rate_pct: number;
+  profit_factor: number;
+  average_win: number;
+  average_loss: number;
+  total_fees_paid: number;
+}
+
+export interface SectorPerformance {
+  sector: string;
+  total_trades: number;
+  winning_count: number;
+  win_rate_pct: number;
+  realized_pnl: number;
+  return_pct?: number;
+}
+
+export interface LiquidityDecilePerformance {
+  decile: number;
+  total_trades: number;
+  winning_count: number;
+  win_rate_pct: number;
+  realized_pnl: number;
+}
+
+export interface BacktestRequest {
+  strategy_id: string;
+  initial_capital: number;
+  start_date?: string;
+  end_date?: string;
+  symbols?: string[];
+  fee_model: FeeModel;
+  max_positions: number;
+  allocation_pct: number;
+  enforce_limit_locks: boolean;
+  enforce_suspension: boolean;
+  parameters?: Record<string, number>;
+}
+
+export interface BacktestResult {
+  strategy_id: string;
+  strategy_name: string;
+  config: BacktestRequest;
+  metrics: PerformanceMetrics;
+  equity_curve: DailyEquity[];
+  trades: TradeExecution[];
+  sector_breakdown: SectorPerformance[];
+  liquidity_breakdown: LiquidityDecilePerformance[];
+  statutory_disclaimer: string;
+}
+
+export interface StrategyInfo {
+  id: string;
+  name: string;
+  description: string;
+  default_params: Record<string, number>;
+}
+

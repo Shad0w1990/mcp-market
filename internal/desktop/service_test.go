@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"mcp-market/internal/analysis/backtest"
 	"mcp-market/internal/analysis/formulalab/llm"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/config"
@@ -643,6 +644,60 @@ func TestService_LMStudioIPC(t *testing.T) {
 	}
 	if len(resAsk.Warnings) == 0 {
 		t.Errorf("expected statutory warning for sanitized advisory")
+	}
+}
+
+func TestService_BacktestIPC(t *testing.T) {
+	svc := NewService(config.DefaultConfig(), nil)
+
+	// 1. GetBacktestStrategies
+	resStrats := svc.GetBacktestStrategies()
+	if resStrats.Status != contract.StatusSuccess {
+		t.Fatalf("GetBacktestStrategies failed: %v", resStrats.Error)
+	}
+	if resStrats.Data == nil || len(*resStrats.Data) < 3 {
+		t.Errorf("Expected at least 3 strategies, got %+v", resStrats.Data)
+	}
+
+	// 2. RunBacktest (sample fallback universe)
+	req := backtest.BacktestRequest{
+		StrategyID:        "sma_crossover",
+		InitialCapital:    500_000_000,
+		MaxPositions:      3,
+		AllocationPct:     0.33,
+		EnforceLimitLocks: true,
+		EnforceSuspension: true,
+		FeeModel:          backtest.DefaultFeeModel(),
+		Parameters: map[string]float64{
+			"fast_period": 5,
+			"slow_period": 15,
+		},
+	}
+
+	resRun := svc.RunBacktest(req)
+	if resRun.Status != contract.StatusSuccess {
+		t.Fatalf("RunBacktest failed: %v", resRun.Error)
+	}
+	if resRun.Data.StrategyID != "sma_crossover" {
+		t.Errorf("expected strategy sma_crossover, got %s", resRun.Data.StrategyID)
+	}
+	if len(resRun.Data.EquityCurve) == 0 {
+		t.Errorf("expected non-empty equity curve")
+	}
+	if resRun.Data.StatutoryDisclaimer == "" {
+		t.Errorf("expected non-empty statutory disclaimer")
+	}
+
+	// Check SAMPLE_DATA_USED warning since client is nil
+	hasSampleWarning := false
+	for _, w := range resRun.Warnings {
+		if w.Code == "SAMPLE_DATA_USED" {
+			hasSampleWarning = true
+			break
+		}
+	}
+	if !hasSampleWarning {
+		t.Errorf("expected SAMPLE_DATA_USED warning on fallback")
 	}
 }
 

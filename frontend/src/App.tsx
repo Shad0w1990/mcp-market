@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { BacktestView } from './components/BacktestView';
 import { CodalView } from './components/CodalView';
 import { FeatureLibrary } from './components/FeatureLibrary';
 import { FormulaLab } from './components/FormulaLab';
@@ -19,6 +20,7 @@ type ActiveTab =
   | 'symboldetail'
   | 'technical'
   | 'screener'
+  | 'backtest'
   | 'codal'
   | 'lmstudio'
   | 'formulalab'
@@ -124,6 +126,12 @@ export const App: React.FC = () => {
           🎯 فیلتر و رتبه‌بندی (Screener)
         </button>
         <button
+          className={`btn ${activeTab === 'backtest' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('backtest')}
+        >
+          ⏳ بکتست و شبیه‌سازی (Backtest)
+        </button>
+        <button
           className={`btn ${activeTab === 'codal' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('codal')}
         >
@@ -185,6 +193,9 @@ export const App: React.FC = () => {
         )}
         {activeTab === 'screener' && (
           <ScreenerView onNavigateToSymbol={handleSelectSymbol} />
+        )}
+        {activeTab === 'backtest' && (
+          <BacktestView onNavigateToSymbol={handleSelectSymbol} />
         )}
         {activeTab === 'codal' && (
           <CodalView

@@ -9,6 +9,7 @@ import (
 	"sync"
 	"time"
 
+	"mcp-market/internal/analysis/backtest"
 	"mcp-market/internal/analysis/features"
 	"mcp-market/internal/analysis/formulalab"
 	"mcp-market/internal/analysis/formulalab/llm"
@@ -1424,5 +1425,131 @@ func (s *Service) AskLMStudio(req llm.AskRequest) contract.Response[llm.AskRespo
 	}
 
 	return contract.Success(*resp, &meta, warnings...)
+}
+
+// StrategyInfo encapsulates metadata about a selectable strategy for UI.
+type StrategyInfo struct {
+	ID            string             `json:"id"`
+	Name          string             `json:"name"`
+	Description   string             `json:"description"`
+	DefaultParams map[string]float64 `json:"default_params"`
+}
+
+// GetBacktestStrategies returns all registered deterministic backtest strategies.
+func (s *Service) GetBacktestStrategies() contract.Response[[]StrategyInfo] {
+	raw := backtest.GetAvailableStrategies()
+	var list []StrategyInfo
+	for _, r := range raw {
+		list = append(list, StrategyInfo{
+			ID:            r.ID,
+			Name:          r.Name,
+			Description:   r.Description,
+			DefaultParams: r.DefaultParams,
+		})
+	}
+	meta := contract.NewMeta("deterministic_backtest_registry")
+	return contract.Success(list, &meta)
+}
+
+// RunBacktest executes a deterministic backtest against symbol history or sample universe.
+func (s *Service) RunBacktest(req backtest.BacktestRequest) contract.Response[backtest.BacktestResult] {
+	strat := backtest.ResolveStrategy(req.StrategyID)
+	engine := backtest.NewBacktestEngine(req.FeeModel)
+
+	s.mu.RLock()
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	ctx, cancel := context.WithTimeout(parentCtx, 30*time.Second)
+	defer cancel()
+
+	bars := make(map[string][]backtest.DailyBar)
+
+	// If symbols specified and TSETMC client available, attempt to load live history
+	if len(req.Symbols) > 0 && s.tsetmcClient != nil {
+		for _, sym := range req.Symbols {
+			trimmed := strings.TrimSpace(sym)
+			if trimmed == "" {
+				continue
+			}
+			insCode, err := s.tsetmcClient.ResolveInsCode(ctx, trimmed)
+			if err != nil {
+				continue
+			}
+			hist, err := s.tsetmcClient.GetSymbolHistory(ctx, insCode, 150)
+			if err != nil || len(hist.Records) < 5 {
+				continue
+			}
+
+			var symBars []backtest.DailyBar
+			for _, r := range hist.Records {
+				isSusp := false
+				if r.TradeVolume == 0 {
+					isSusp = true
+				}
+				upperLimit := r.YesterdayPrice * (1.0 + req.FeeModel.DailyPriceLimitPct)
+				lowerLimit := r.YesterdayPrice * (1.0 - req.FeeModel.DailyPriceLimitPct)
+
+				symBars = append(symBars, backtest.DailyBar{
+					Date:          r.DateGregorian,
+					Open:          r.FirstPrice,
+					High:          r.MaxPrice,
+					Low:           r.MinPrice,
+					Close:         r.ClosingPrice,
+					PrevClose:     r.YesterdayPrice,
+					Volume:        r.TradeVolume,
+					Value:         r.TradeValue,
+					TradesCount:   r.TradeCount,
+					IsSuspended:   isSusp,
+					UpperLimit:    upperLimit,
+					LowerLimit:    lowerLimit,
+					Sector:        "بورس اوراق بهادار",
+					LiquidityTier: 5,
+				})
+			}
+			if len(symBars) >= 5 {
+				bars[trimmed] = symBars
+			}
+		}
+	}
+
+	// Fallback to sample universe if insufficient live data loaded
+	usedSample := false
+	if len(bars) == 0 {
+		bars = backtest.GenerateSampleUniverse()
+		usedSample = true
+	}
+
+	res, err := engine.Run(req, bars, strat)
+	if err != nil {
+		return makeErrorResponse[backtest.BacktestResult](
+			contract.ErrInternal,
+			fmt.Sprintf("خطا در اجرای بک‌تست: %v", err),
+			false,
+			nil,
+		)
+	}
+
+	source := "tsetmc_daily_history"
+	var warnings []contract.Warning
+	if usedSample {
+		source = "synthetic_sample_universe"
+		warnings = append(warnings, contract.Warning{
+			Code:     "SAMPLE_DATA_USED",
+			Message:  "به دلیل عدم دسترسی به تاریخچه کامل نمادها، از داده‌های استاندارد شبیه‌سازی‌شده (Sample Universe) استفاده شد",
+			Severity: "info",
+		})
+	}
+	warnings = append(warnings, contract.Warning{
+		Code:     "UNADJUSTED_PRICE",
+		Message:  "داده‌های قیمتی خام و فاقد تعدیل افزایش سرمایه/سود نقدی هستند",
+		Severity: "info",
+	})
+
+	meta := contract.NewMeta(source)
+	return contract.Success(*res, &meta, warnings...)
 }
 

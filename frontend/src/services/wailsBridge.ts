@@ -22,6 +22,9 @@ import {
   LMStudioStatus,
   AskRequest,
   AskResponse,
+  BacktestRequest,
+  BacktestResult,
+  StrategyInfo,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -57,6 +60,8 @@ declare global {
           SaveLMStudioConfig: (cfg: LMStudioSettings) => Promise<EnvelopeResponse<LMStudioSettings>>;
           CheckLMStudioHealth: () => Promise<EnvelopeResponse<LMStudioStatus>>;
           AskLMStudio: (req: AskRequest) => Promise<EnvelopeResponse<AskResponse>>;
+          GetBacktestStrategies: () => Promise<EnvelopeResponse<StrategyInfo[]>>;
+          RunBacktest: (req: BacktestRequest) => Promise<EnvelopeResponse<BacktestResult>>;
         };
       };
     };
@@ -1651,6 +1656,278 @@ export async function askLMStudioIPC(req: AskRequest): Promise<EnvelopeResponse<
       units: {},
     },
     warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Fetches the available backtest strategies.
+ */
+export async function fetchBacktestStrategiesIPC(): Promise<EnvelopeResponse<StrategyInfo[]>> {
+  if (window.go?.desktop?.Service?.GetBacktestStrategies) {
+    return await window.go.desktop.Service.GetBacktestStrategies();
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: [
+      {
+        id: 'sma_crossover',
+        name: 'تقاطع میانگین‌های متحرک (SMA Crossover)',
+        description: 'تولید سیگنال ورود با تقاطع صعودی SMA سریع (۱۰ روزه) از روی کند (۳۰ روزه) و خروج با تقاطع معکوس',
+        default_params: {
+          fast_period: 10,
+          slow_period: 30,
+        },
+      },
+      {
+        id: 'rsi_reversal',
+        name: 'استراتژی بازگشتی RSI (Oversold/Overbought)',
+        description: 'ورود در بازگشت از اشباع فروش (RSI < 30) و خروج در اشباع خرید (RSI > 70)',
+        default_params: {
+          rsi_period: 14,
+          oversold: 30,
+          overbought: 70,
+        },
+      },
+      {
+        id: 'buyer_power_momentum',
+        name: 'سرانه قدرت خریدار حقیقی و مومنتوم حجم',
+        description: 'ورود با سرانه خرید حقیقی بالای ۱.۲۵ و بازده مثبت، خروج با تضعیف سرانه به زیر ۰.۸۵ یا حد ضرر ۵٪',
+        default_params: {
+          min_buyer_power: 1.25,
+          exit_buyer_power: 0.85,
+          stop_loss_pct: 5.0,
+        },
+      },
+    ],
+    meta: {
+      source: 'backtest_strategies_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Runs a deterministic portfolio backtest.
+ */
+export async function runBacktestIPC(req: BacktestRequest): Promise<EnvelopeResponse<BacktestResult>> {
+  if (window.go?.desktop?.Service?.RunBacktest) {
+    return await window.go.desktop.Service.RunBacktest(req);
+  }
+
+  // Generate realistic 60-day mock equity curve
+  const initialCap = req.initial_capital || 1_000_000_000;
+  const days = 60;
+  const equityCurve = [];
+  let currentCap = initialCap;
+  let currentBm = initialCap;
+
+  for (let i = 0; i < days; i++) {
+    const d = new Date(2026, 6, 1 + i);
+    const dateStr = d.toISOString().split('T')[0];
+    const dailyReturn = (Math.sin(i * 0.2) * 0.012 + (i * 0.003) - 0.002);
+    const bmReturn = (Math.cos(i * 0.15) * 0.008 + 0.001);
+
+    currentCap = currentCap * (1 + dailyReturn);
+    currentBm = currentBm * (1 + bmReturn);
+
+    equityCurve.push({
+      date: dateStr,
+      cash: Math.round(currentCap * 0.35),
+      holdings_value: Math.round(currentCap * 0.65),
+      total_equity: Math.round(currentCap),
+      daily_return_pct: Math.round(dailyReturn * 10000) / 100,
+      drawdown_pct: Math.max(0, Math.round(((initialCap * 1.15 - currentCap) / (initialCap * 1.15)) * 1000) / 10),
+      benchmark_value: Math.round(currentBm),
+      benchmark_daily_return: Math.round(bmReturn * 10000) / 100,
+      active_positions_count: 3,
+    });
+  }
+
+  const sampleTrades = [
+    {
+      id: 'TRD-00001',
+      symbol: 'فولاد',
+      sector: 'فلزات اساسی',
+      side: 'BUY' as const,
+      date: '2026-07-03',
+      price: 4850,
+      shares: 41000,
+      gross_amount: 198850000,
+      fee: 738131,
+      net_amount: 199588131,
+      reason: 'تقاطع صعودی میانگین متحرک سریع از روی کند',
+    },
+    {
+      id: 'TRD-00002',
+      symbol: 'فولاد',
+      sector: 'فلزات اساسی',
+      side: 'SELL' as const,
+      date: '2026-07-18',
+      price: 5240,
+      shares: 41000,
+      gross_amount: 214840000,
+      fee: 1890592,
+      net_amount: 212949408,
+      reason: 'تقاطع نزولی میانگین متحرک سریع به زیر کند',
+      pnl: 13361277,
+      pnl_pct: 6.69,
+    },
+    {
+      id: 'TRD-00003',
+      symbol: 'خساپا',
+      sector: 'خودرو و ساخت قطعات',
+      side: 'BUY' as const,
+      date: '2026-07-10',
+      price: 2420,
+      shares: 82000,
+      gross_amount: 198440000,
+      fee: 736610,
+      net_amount: 199176610,
+      reason: 'تقاطع صعودی میانگین متحرک سریع از روی کند',
+    },
+    {
+      id: 'TRD-00004',
+      symbol: 'خساپا',
+      sector: 'خودرو و ساخت قطعات',
+      side: 'SELL' as const,
+      date: '2026-07-24',
+      price: 2310,
+      shares: 82000,
+      gross_amount: 189420000,
+      fee: 1666896,
+      net_amount: 187753104,
+      reason: 'تقاطع نزولی میانگین متحرک سریع به زیر کند',
+      pnl: -11423506,
+      pnl_pct: -5.73,
+    },
+    {
+      id: 'TRD-00005',
+      symbol: 'شپنا',
+      sector: 'شیمیایی',
+      side: 'BUY' as const,
+      date: '2026-07-15',
+      price: 4120,
+      shares: 48000,
+      gross_amount: 197760000,
+      fee: 734085,
+      net_amount: 198494085,
+      reason: 'تقاطع صعودی میانگین متحرک سریع از روی کند',
+    },
+    {
+      id: 'TRD-00006',
+      symbol: 'شپنا',
+      sector: 'شیمیایی',
+      side: 'SELL' as const,
+      date: '2026-08-04',
+      price: 4560,
+      shares: 48000,
+      gross_amount: 218880000,
+      fee: 1926144,
+      net_amount: 216953856,
+      reason: 'تقاطع نزولی میانگین متحرک سریع به زیر کند',
+      pnl: 18459771,
+      pnl_pct: 9.30,
+    },
+  ];
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      strategy_id: req.strategy_id || 'sma_crossover',
+      strategy_name: 'تقاطع میانگین‌های متحرک (SMA Crossover)',
+      config: req,
+      metrics: {
+        initial_capital: initialCap,
+        final_equity: Math.round(currentCap),
+        total_return_pct: Math.round(((currentCap - initialCap) / initialCap) * 10000) / 100,
+        cagr: 28.4,
+        benchmark_return_pct: Math.round(((currentBm - initialCap) / initialCap) * 10000) / 100,
+        alpha: 8.2,
+        beta: 0.88,
+        sharpe_ratio: 1.42,
+        sortino_ratio: 1.95,
+        max_drawdown_pct: 6.8,
+        max_drawdown_days: 9,
+        calmar_ratio: 4.18,
+        total_trades: 3,
+        winning_trades: 2,
+        losing_trades: 1,
+        win_rate_pct: 66.7,
+        profit_factor: 2.78,
+        average_win: 15910524,
+        average_loss: 11423506,
+        total_fees_paid: 7692458,
+      },
+      equity_curve: equityCurve,
+      trades: sampleTrades,
+      sector_breakdown: [
+        {
+          sector: 'شیمیایی',
+          total_trades: 1,
+          winning_count: 1,
+          win_rate_pct: 100.0,
+          realized_pnl: 18459771,
+          return_pct: 9.3,
+        },
+        {
+          sector: 'فلزات اساسی',
+          total_trades: 1,
+          winning_count: 1,
+          win_rate_pct: 100.0,
+          realized_pnl: 13361277,
+          return_pct: 6.7,
+        },
+        {
+          sector: 'خودرو و ساخت قطعات',
+          total_trades: 1,
+          winning_count: 0,
+          win_rate_pct: 0.0,
+          realized_pnl: -11423506,
+          return_pct: -5.7,
+        },
+      ],
+      liquidity_breakdown: [
+        { decile: 1, total_trades: 0, winning_count: 0, win_rate_pct: 0, realized_pnl: 0 },
+        { decile: 2, total_trades: 0, winning_count: 0, win_rate_pct: 0, realized_pnl: 0 },
+        { decile: 3, total_trades: 0, winning_count: 0, win_rate_pct: 0, realized_pnl: 0 },
+        { decile: 4, total_trades: 0, winning_count: 0, win_rate_pct: 0, realized_pnl: 0 },
+        { decile: 5, total_trades: 1, winning_count: 0, win_rate_pct: 0, realized_pnl: -11423506 },
+        { decile: 6, total_trades: 0, winning_count: 0, win_rate_pct: 0, realized_pnl: 0 },
+        { decile: 7, total_trades: 0, winning_count: 0, win_rate_pct: 0, realized_pnl: 0 },
+        { decile: 8, total_trades: 1, winning_count: 1, win_rate_pct: 100, realized_pnl: 18459771 },
+        { decile: 9, total_trades: 1, winning_count: 1, win_rate_pct: 100, realized_pnl: 13361277 },
+        { decile: 10, total_trades: 0, winning_count: 0, win_rate_pct: 0, realized_pnl: 0 },
+      ],
+      statutory_disclaimer:
+        'کلیه نتایج، معیارهای آماری و شبیه‌سازی‌های معاملات در موتور بک‌تست کاملاً گذشته‌نگر و فرضی بوده و عملکرد گذشته به هیچ عنوان تضمین‌کننده بازدهی آینده نیست. این محاسبات صرفاً جهت پژوهش کمی و سنجش ریسک طراحی شده و هرگز سیگنال خرید/فروش، هدف قیمتی یا مشاوره سرمایه‌گذاری محسوب نمی‌شوند.',
+    },
+    meta: {
+      source: 'backtest_engine_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [
+      {
+        code: 'UNADJUSTED_PRICE',
+        message: 'قیمت‌ها و محاسبات تاریخی بدون تعدیل شرکتی هستند',
+        severity: 'info',
+      },
+    ],
     error: null,
   };
 }
