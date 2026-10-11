@@ -1,0 +1,590 @@
+{
+  "schema_version": "1.0.0",
+  "status": "success",
+  "data": {
+    "symbol": "فولاد",
+    "ins_code": "46348559193224090",
+    "candle_count": 40,
+    "is_adjusted": false,
+    "price_source_used": "closing",
+    "config_used": {
+      "sma_periods": [
+        20,
+        50
+      ],
+      "ema_periods": [
+        12,
+        26
+      ],
+      "rsi_period": 14,
+      "macd_fast": 12,
+      "macd_slow": 26,
+      "macd_signal": 9,
+      "bb_period": 20,
+      "bb_std_dev_mult": 2,
+      "atr_period": 14,
+      "volume_sma_period": 20,
+      "price_source": "closing"
+    },
+    "latest": {
+      "date": "2026-10-10",
+      "date_shamsi": "1405/07/18",
+      "close": 4100,
+      "price_change_percent": 2.756892230576441,
+      "sma": {
+        "sma_20": 3472,
+        "sma_50": null
+      },
+      "ema": {
+        "ema_12": 3687.234880033953,
+        "ema_26": 3356.456393256546
+      },
+      "rsi": 88.1078776543268,
+      "macd": {
+        "macd": 330.77848677740667,
+        "signal": 298.2364892453773,
+        "histogram": 32.54199753202937
+      },
+      "bollinger_bands": {
+        "upper": 4050.3058014580174,
+        "middle": 3472,
+        "lower": 2893.6941985419826,
+        "bandwidth": 33.312546166936485,
+        "percent_b": 1.0429653294301164
+      },
+      "atr": 120.55338333373456,
+      "volume": {
+        "current_volume": 923535683,
+        "average_volume": 4021767871.9,
+        "volume_ratio": 0.2296342584694464
+      }
+    },
+    "recent_series": [
+      {
+        "date": "2026-09-20",
+        "date_shamsi": "1405/06/29",
+        "close": 3210,
+        "price_change_percent": -2.727272727272727,
+        "sma": {
+          "sma_20": 2869.25,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3040.841310089217,
+          "ema_26": 2754.769230769231
+        },
+        "rsi": 80.72038175779727,
+        "macd": {
+          "macd": 286.0720793199862,
+          "signal": null,
+          "histogram": null
+        },
+        "bollinger_bands": {
+          "upper": 3356.9256606598283,
+          "middle": 2869.25,
+          "lower": 2381.5743393401717,
+          "bandwidth": 33.99324984994882,
+          "percent_b": 0.8493612942862097
+        },
+        "atr": 106.57193401021627,
+        "volume": {
+          "current_volume": 5563296448,
+          "average_volume": 3927983560.95,
+          "volume_ratio": 1.416323760442239
+        }
+      },
+      {
+        "date": "2026-09-21",
+        "date_shamsi": "1405/06/30",
+        "close": 3290,
+        "price_change_percent": 2.4922118380062304,
+        "sma": {
+          "sma_20": 2903.7,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3079.1734162293374,
+          "ema_26": 2794.4159544159547
+        },
+        "rsi": 82.44093959253145,
+        "macd": {
+          "macd": 284.75746181338263,
+          "signal": null,
+          "histogram": null
+        },
+        "bollinger_bands": {
+          "upper": 3407.7782082177328,
+          "middle": 2903.7,
+          "lower": 2399.621791782267,
+          "bandwidth": 34.71971679014588,
+          "percent_b": 0.8831746678415631
+        },
+        "atr": 106.10251015234368,
+        "volume": {
+          "current_volume": 3581143472,
+          "average_volume": 3842894123.1,
+          "volume_ratio": 0.9318871031271478
+        }
+      },
+      {
+        "date": "2026-09-22",
+        "date_shamsi": "1405/06/31",
+        "close": 3260,
+        "price_change_percent": -0.911854103343465,
+        "sma": {
+          "sma_20": 2936.75,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3106.992890655593,
+          "ema_26": 2828.9036614962542
+        },
+        "rsi": 79.57311135856413,
+        "macd": {
+          "macd": 278.08922915933863,
+          "signal": null,
+          "histogram": null
+        },
+        "bollinger_bands": {
+          "upper": 3443.2548370943755,
+          "middle": 2936.75,
+          "lower": 2430.2451629056245,
+          "bandwidth": 34.49424275776797,
+          "percent_b": 0.8190986307794824
+        },
+        "atr": 111.38090228431913,
+        "volume": {
+          "current_volume": 3705610251,
+          "average_volume": 3855245992.3,
+          "volume_ratio": 0.9611864608383318
+        }
+      },
+      {
+        "date": "2026-09-23",
+        "date_shamsi": "1405/07/01",
+        "close": 3350,
+        "price_change_percent": 2.7607361963190185,
+        "sma": {
+          "sma_20": 2973.25,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3144.3785997855016,
+          "ema_26": 2867.50339027431
+        },
+        "rsi": 81.63688685404999,
+        "macd": {
+          "macd": 276.87520951119177,
+          "signal": null,
+          "histogram": null
+        },
+        "bollinger_bands": {
+          "upper": 3488.329751106564,
+          "middle": 2973.25,
+          "lower": 2458.170248893436,
+          "bandwidth": 34.647591094362326,
+          "percent_b": 0.8657200648934604
+        },
+        "atr": 109.85369497829633,
+        "volume": {
+          "current_volume": 2210827100,
+          "average_volume": 3792268049.25,
+          "volume_ratio": 0.5829828143180008
+        }
+      },
+      {
+        "date": "2026-09-26",
+        "date_shamsi": "1405/07/04",
+        "close": 3260,
+        "price_change_percent": -2.6865671641791042,
+        "sma": {
+          "sma_20": 3001.4,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3162.166507510809,
+          "ema_26": 2896.577213216953
+        },
+        "rsi": 73.62607449028742,
+        "macd": {
+          "macd": 265.5892942938558,
+          "signal": null,
+          "histogram": null
+        },
+        "bollinger_bands": {
+          "upper": 3514.5469185330844,
+          "middle": 3001.4,
+          "lower": 2488.253081466916,
+          "bandwidth": 34.193837444731415,
+          "percent_b": 0.7519746203867412
+        },
+        "atr": 112.00700247984659,
+        "volume": {
+          "current_volume": 2512505604,
+          "average_volume": 3822711271.2,
+          "volume_ratio": 0.6572574870953545
+        }
+      },
+      {
+        "date": "2026-09-27",
+        "date_shamsi": "1405/07/05",
+        "close": 3330,
+        "price_change_percent": 2.147239263803681,
+        "sma": {
+          "sma_20": 3029.1,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3187.9870448168385,
+          "ema_26": 2928.682604830512
+        },
+        "rsi": 75.62916574343535,
+        "macd": {
+          "macd": 259.30443998632654,
+          "signal": null,
+          "histogram": null
+        },
+        "bollinger_bands": {
+          "upper": 3550.3342659495825,
+          "middle": 3029.1,
+          "lower": 2507.8657340504174,
+          "bandwidth": 34.415124357042195,
+          "percent_b": 0.7886418062440903
+        },
+        "atr": 113.29221658842899,
+        "volume": {
+          "current_volume": 1576581653,
+          "average_volume": 3818620236.65,
+          "volume_ratio": 0.41286683547854025
+        }
+      },
+      {
+        "date": "2026-09-28",
+        "date_shamsi": "1405/07/06",
+        "close": 3420,
+        "price_change_percent": 2.7027027027027026,
+        "sma": {
+          "sma_20": 3061.5,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3223.681345614248,
+          "ema_26": 2965.0764859541778
+        },
+        "rsi": 77.94816131325861,
+        "macd": {
+          "macd": 258.60485966007036,
+          "signal": null,
+          "histogram": null
+        },
+        "bollinger_bands": {
+          "upper": 3595.1914839118194,
+          "middle": 3061.5,
+          "lower": 2527.8085160881806,
+          "bandwidth": 34.86470579205092,
+          "percent_b": 0.8358682036410704
+        },
+        "atr": 111.62848683211264,
+        "volume": {
+          "current_volume": 1834250671,
+          "average_volume": 3754614868.35,
+          "volume_ratio": 0.48853230898914496
+        }
+      },
+      {
+        "date": "2026-09-29",
+        "date_shamsi": "1405/07/07",
+        "close": 3520,
+        "price_change_percent": 2.923976608187134,
+        "sma": {
+          "sma_20": 3099.95,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3269.2688309043638,
+          "ema_26": 3006.1819314390536
+        },
+        "rsi": 80.20232704142866,
+        "macd": {
+          "macd": 263.0868994653101,
+          "signal": null,
+          "histogram": null
+        },
+        "bollinger_bands": {
+          "upper": 3649.1998429676605,
+          "middle": 3099.95,
+          "lower": 2550.700157032339,
+          "bandwidth": 35.436045288966646,
+          "percent_b": 0.8823851798759024
+        },
+        "atr": 110.79788062981889,
+        "volume": {
+          "current_volume": 2498239692,
+          "average_volume": 3690390381.95,
+          "volume_ratio": 0.6769581083397285
+        }
+      },
+      {
+        "date": "2026-09-30",
+        "date_shamsi": "1405/07/08",
+        "close": 3620,
+        "price_change_percent": 2.840909090909091,
+        "sma": {
+          "sma_20": 3147.5,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3323.2274723036926,
+          "ema_26": 3051.6499365176423
+        },
+        "rsi": 82.16561440497975,
+        "macd": {
+          "macd": 271.57753578605025,
+          "signal": 271.55077877727916,
+          "histogram": 0.02675700877108511
+        },
+        "bollinger_bands": {
+          "upper": 3703.8975197644218,
+          "middle": 3147.5,
+          "lower": 2591.1024802355782,
+          "bandwidth": 35.3548860851102,
+          "percent_b": 0.9246064937529341
+        },
+        "atr": 110.02660344197469,
+        "volume": {
+          "current_volume": 1542190602,
+          "average_volume": 3684114557.6,
+          "volume_ratio": 0.4186054960800821
+        }
+      },
+      {
+        "date": "2026-10-03",
+        "date_shamsi": "1405/07/11",
+        "close": 3710,
+        "price_change_percent": 2.4861878453038675,
+        "sma": {
+          "sma_20": 3201.3,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3382.7309381031246,
+          "ema_26": 3100.416607886706
+        },
+        "rsi": 83.72947647206294,
+        "macd": {
+          "macd": 282.3143302164185,
+          "signal": 273.7034890651071,
+          "histogram": 8.610841151311433
+        },
+        "bollinger_bands": {
+          "upper": 3756.7684869549307,
+          "middle": 3201.3,
+          "lower": 2645.8315130450696,
+          "bandwidth": 34.70268246992975,
+          "percent_b": 0.9579017639584607
+        },
+        "atr": 109.31041748183364,
+        "volume": {
+          "current_volume": 6073078753,
+          "average_volume": 3804596076.1,
+          "volume_ratio": 1.5962479673335959
+        }
+      },
+      {
+        "date": "2026-10-04",
+        "date_shamsi": "1405/07/12",
+        "close": 3690,
+        "price_change_percent": -0.5390835579514826,
+        "sma": {
+          "sma_20": 3253.65,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3430.0031014718747,
+          "ema_26": 3144.08945174695
+        },
+        "rsi": 82.00851397904944,
+        "macd": {
+          "macd": 285.91364972492465,
+          "signal": 276.1455211970706,
+          "histogram": 9.76812852785406
+        },
+        "bollinger_bands": {
+          "upper": 3785.635817480128,
+          "middle": 3253.65,
+          "lower": 2721.664182519872,
+          "bandwidth": 32.700863183202124,
+          "percent_b": 0.9101143166436947
+        },
+        "atr": 116.50253051884553,
+        "volume": {
+          "current_volume": 4528850916,
+          "average_volume": 3918480746.95,
+          "volume_ratio": 1.1557670455635363
+        }
+      },
+      {
+        "date": "2026-10-05",
+        "date_shamsi": "1405/07/13",
+        "close": 3770,
+        "price_change_percent": 2.168021680216802,
+        "sma": {
+          "sma_20": 3306.05,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3482.310316630048,
+          "ema_26": 3190.4531960619906
+        },
+        "rsi": 83.47190536755367,
+        "macd": {
+          "macd": 291.8571205680573,
+          "signal": 279.28784107126796,
+          "histogram": 12.569279496789363
+        },
+        "bollinger_bands": {
+          "upper": 3824.5275694280326,
+          "middle": 3306.05,
+          "lower": 2787.5724305719677,
+          "bandwidth": 31.36537979933954,
+          "percent_b": 0.9474156910122595
+        },
+        "atr": 123.18092119607084,
+        "volume": {
+          "current_volume": 4227500464,
+          "average_volume": 4087856180.6,
+          "volume_ratio": 1.0341607623239581
+        }
+      },
+      {
+        "date": "2026-10-06",
+        "date_shamsi": "1405/07/14",
+        "close": 3880,
+        "price_change_percent": 2.9177718832891246,
+        "sma": {
+          "sma_20": 3359.9,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3543.49334484081,
+          "ema_26": 3241.5307370944356
+        },
+        "rsi": 85.24860471041816,
+        "macd": {
+          "macd": 301.9626077463745,
+          "signal": 283.8227944062893,
+          "histogram": 18.139813340085198
+        },
+        "bollinger_bands": {
+          "upper": 3881.9072413290833,
+          "middle": 3359.9,
+          "lower": 2837.892758670917,
+          "bandwidth": 31.072784388171264,
+          "percent_b": 0.9981731658317352
+        },
+        "atr": 122.23942682492293,
+        "volume": {
+          "current_volume": 2365867335,
+          "average_volume": 4142735714.75,
+          "volume_ratio": 0.5710881644166799
+        }
+      },
+      {
+        "date": "2026-10-07",
+        "date_shamsi": "1405/07/15",
+        "close": 3990,
+        "price_change_percent": 2.8350515463917527,
+        "sma": {
+          "sma_20": 3415.35,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3612.1866764037622,
+          "ema_26": 3296.97290471707
+        },
+        "rsi": 86.77911534184832,
+        "macd": {
+          "macd": 315.2137716866923,
+          "signal": 290.10098986236994,
+          "histogram": 25.112781824322383
+        },
+        "bollinger_bands": {
+          "upper": 3957.317628184562,
+          "middle": 3415.35,
+          "lower": 2873.3823718154376,
+          "bandwidth": 31.737164752342355,
+          "percent_b": 1.0301515903495144
+        },
+        "atr": 121.36518205171414,
+        "volume": {
+          "current_volume": 1581454223,
+          "average_volume": 4048585745.1,
+          "volume_ratio": 0.39061892783524044
+        }
+      },
+      {
+        "date": "2026-10-10",
+        "date_shamsi": "1405/07/18",
+        "close": 4100,
+        "price_change_percent": 2.756892230576441,
+        "sma": {
+          "sma_20": 3472,
+          "sma_50": null
+        },
+        "ema": {
+          "ema_12": 3687.234880033953,
+          "ema_26": 3356.456393256546
+        },
+        "rsi": 88.1078776543268,
+        "macd": {
+          "macd": 330.77848677740667,
+          "signal": 298.2364892453773,
+          "histogram": 32.54199753202937
+        },
+        "bollinger_bands": {
+          "upper": 4050.3058014580174,
+          "middle": 3472,
+          "lower": 2893.6941985419826,
+          "bandwidth": 33.312546166936485,
+          "percent_b": 1.0429653294301164
+        },
+        "atr": 120.55338333373456,
+        "volume": {
+          "current_volume": 923535683,
+          "average_volume": 4021767871.9,
+          "volume_ratio": 0.2296342584694464
+        }
+      }
+    ],
+    "warmup_notes": [
+      "SMA(50) is in warm-up (requires 50 candles, got 40)",
+      "Data source provides raw unadjusted prices. Corporate actions (splits, capital increases, dividend cashouts) cause price discontinuities in historical data."
+    ],
+    "disclaimer": "محاسبات ارائه‌شده صرفاً مقادیر شاخص‌های تکنیکال بر پایه قیمت‌های خام تاریخی است و به هیچ عنوان سیگنال خرید، فروش یا پیشنهاد سرمایه‌گذاری نمی‌باشد."
+  },
+  "meta": {
+    "source": "tsetmc.com",
+    "fetched_at": "2026-10-11T15:24:24Z",
+    "as_of": null,
+    "trading_date": null,
+    "timezone": "Asia/Tehran",
+    "calendar": "gregorian",
+    "is_cached": true,
+    "cache_age_seconds": 0.001068,
+    "is_stale": false,
+    "is_partial": false,
+    "units": {
+      "price": "IRR",
+      "value": "IRR",
+      "volume": "shares"
+    }
+  },
+  "warnings": [
+    {
+      "code": "UNADJUSTED_PRICE",
+      "message": "Historical prices are raw and unadjusted for capital increases or dividends (بدون تعدیل). Price drops due to corporate actions are not adjusted.",
+      "severity": "info"
+    }
+  ],
+  "error": null
+}
