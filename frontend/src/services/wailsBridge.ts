@@ -6,6 +6,8 @@ import {
   HealthData,
   ManagedFormula,
   SearchSymbolsOutput,
+  Watchlist,
+  WatchlistItemData,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -22,6 +24,12 @@ declare global {
           ApproveFormula: (formulaId: string) => Promise<EnvelopeResponse<string>>;
           RetireFormula: (formulaId: string) => Promise<EnvelopeResponse<string>>;
           GetSymbolFundamentals: (symbol: string) => Promise<EnvelopeResponse<FundamentalsSummary>>;
+          GetWatchlists: () => Promise<EnvelopeResponse<Watchlist[]>>;
+          CreateWatchlist: (name: string) => Promise<EnvelopeResponse<Watchlist>>;
+          DeleteWatchlist: (id: string) => Promise<EnvelopeResponse<string>>;
+          AddSymbolToWatchlist: (id: string, symbol: string) => Promise<EnvelopeResponse<Watchlist>>;
+          RemoveSymbolFromWatchlist: (id: string, symbol: string) => Promise<EnvelopeResponse<Watchlist>>;
+          GetWatchlistItems: (id: string) => Promise<EnvelopeResponse<WatchlistItemData[]>>;
         };
       };
     };
@@ -327,3 +335,199 @@ export async function fetchFundamentalsIPC(symbol: string): Promise<EnvelopeResp
   };
 }
 
+/**
+ * Fetches all user watchlists.
+ */
+export async function fetchWatchlists(): Promise<EnvelopeResponse<Watchlist[]>> {
+  if (window.go?.desktop?.Service?.GetWatchlists) {
+    return await window.go.desktop.Service.GetWatchlists();
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: [
+      {
+        id: 'default',
+        name: 'دیده‌بان پیش‌فرض',
+        symbols: ['فولاد', 'فملی'],
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      },
+    ],
+    meta: {
+      source: 'watchlist_store_dev',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Creates a new watchlist.
+ */
+export async function createWatchlistIPC(name: string): Promise<EnvelopeResponse<Watchlist>> {
+  if (window.go?.desktop?.Service?.CreateWatchlist) {
+    return await window.go.desktop.Service.CreateWatchlist(name);
+  }
+
+  const id = 'wl_' + Date.now();
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      id,
+      name,
+      symbols: [],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    meta: null,
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Deletes a watchlist by ID.
+ */
+export async function deleteWatchlistIPC(id: string): Promise<EnvelopeResponse<string>> {
+  if (window.go?.desktop?.Service?.DeleteWatchlist) {
+    return await window.go.desktop.Service.DeleteWatchlist(id);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: `دیده‌بان ${id} با موفقیت حذف شد`,
+    meta: null,
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Adds a symbol to a watchlist.
+ */
+export async function addSymbolToWatchlistIPC(id: string, symbol: string): Promise<EnvelopeResponse<Watchlist>> {
+  if (window.go?.desktop?.Service?.AddSymbolToWatchlist) {
+    return await window.go.desktop.Service.AddSymbolToWatchlist(id, symbol);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      id,
+      name: 'دیده‌بان انتخابی',
+      symbols: [symbol],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    meta: null,
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Removes a symbol from a watchlist.
+ */
+export async function removeSymbolFromWatchlistIPC(id: string, symbol: string): Promise<EnvelopeResponse<Watchlist>> {
+  if (window.go?.desktop?.Service?.RemoveSymbolFromWatchlist) {
+    return await window.go.desktop.Service.RemoveSymbolFromWatchlist(id, symbol);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      id,
+      name: 'دیده‌بان انتخابی',
+      symbols: [],
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    },
+    meta: null,
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Fetches real-time market data for all symbols in a watchlist.
+ */
+export async function fetchWatchlistItems(id: string): Promise<EnvelopeResponse<WatchlistItemData[]>> {
+  if (window.go?.desktop?.Service?.GetWatchlistItems) {
+    return await window.go.desktop.Service.GetWatchlistItems(id);
+  }
+
+  // Standalone dev preview
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: [
+      {
+        symbol: 'فولاد',
+        company_name: 'فولاد مبارکه اصفهان',
+        ins_code: '46348559193224090',
+        last_price: 5200,
+        close_price: 5180,
+        yesterday_price: 5090,
+        price_change: 110,
+        price_change_pct: 2.15,
+        close_change_pct: 1.76,
+        high_price: 5250,
+        low_price: 5100,
+        volume: 45000000,
+        value: 234000000000,
+        trades_count: 8520,
+        status: 'مجاز',
+        buyer_power_ratio: 1.45,
+        has_error: false,
+        error_message: '',
+      },
+      {
+        symbol: 'فملی',
+        company_name: 'ملی صنایع مس ایران',
+        ins_code: '35425587644337450',
+        last_price: 7850,
+        close_price: 7890,
+        yesterday_price: 7920,
+        price_change: -70,
+        price_change_pct: -0.88,
+        close_change_pct: -0.38,
+        high_price: 7950,
+        low_price: 7800,
+        volume: 28000000,
+        value: 220000000000,
+        trades_count: 5310,
+        status: 'مجاز',
+        buyer_power_ratio: 0.92,
+        has_error: false,
+        error_message: '',
+      },
+    ],
+    meta: {
+      source: 'tsetmc.com',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'gregorian',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings: [
+      {
+        code: 'UNADJUSTED_PRICE',
+        message: 'قیمت‌ها بدون تعدیل شرکتی نمایش داده می‌شوند',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}

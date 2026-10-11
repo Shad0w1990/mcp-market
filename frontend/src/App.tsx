@@ -4,10 +4,11 @@ import { FormulaLab } from './components/FormulaLab';
 import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
 import { SymbolSearch } from './components/SymbolSearch';
+import { WatchlistView } from './components/WatchlistView';
 import { fetchHealth } from './services/wailsBridge';
 import { EnvelopeResponse, HealthData } from './types/envelope';
 
-type ActiveTab = 'overview' | 'formulalab' | 'features' | 'fundamentals';
+type ActiveTab = 'overview' | 'watchlist' | 'formulalab' | 'features' | 'fundamentals';
 
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
@@ -65,7 +66,13 @@ export const App: React.FC = () => {
           className={`btn ${activeTab === 'overview' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('overview')}
         >
-          📊 دیده‌بان و سلامت
+          📊 داشبورد و سلامت
+        </button>
+        <button
+          className={`btn ${activeTab === 'watchlist' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('watchlist')}
+        >
+          📋 دیده‌بان‌های بازار (Watchlist)
         </button>
         <button
           className={`btn ${activeTab === 'formulalab' ? 'btn-primary' : 'btn-outline'}`}
@@ -100,6 +107,7 @@ export const App: React.FC = () => {
             <SymbolSearch />
           </>
         )}
+        {activeTab === 'watchlist' && <WatchlistView />}
         {activeTab === 'formulalab' && <FormulaLab />}
         {activeTab === 'features' && <FeatureLibrary />}
         {activeTab === 'fundamentals' && <FundamentalsView />}

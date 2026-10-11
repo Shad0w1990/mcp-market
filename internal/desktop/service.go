@@ -47,20 +47,24 @@ type Service struct {
 	cancel       context.CancelFunc
 	mu           sync.RWMutex
 
-	featureReg   *features.Registry
-	fundStore    fundamentals.Store
-	lifecycleMgr *formulalab.LifecycleManager
+	featureReg     *features.Registry
+	fundStore      fundamentals.Store
+	lifecycleMgr   *formulalab.LifecycleManager
+	watchlistStore WatchlistStore
 }
 
 // NewService creates a new desktop service instance.
 func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
+	wlStore, _ := NewFileWatchlistStore("")
+
 	return &Service{
-		cfg:          cfg,
-		tsetmcClient: client,
-		startTime:    time.Now(),
-		featureReg:   features.DefaultRegistry(),
-		fundStore:    fundamentals.NewMemoryStore(),
-		lifecycleMgr: formulalab.NewLifecycleManager(),
+		cfg:            cfg,
+		tsetmcClient:   client,
+		startTime:      time.Now(),
+		featureReg:     features.DefaultRegistry(),
+		fundStore:      fundamentals.NewMemoryStore(),
+		lifecycleMgr:   formulalab.NewLifecycleManager(),
+		watchlistStore: wlStore,
 	}
 }
 
@@ -385,5 +389,179 @@ func (s *Service) GetSymbolFundamentals(symbol string) contract.Response[Fundame
 	meta.Calendar = "shamsi"
 	meta.Timezone = "Asia/Tehran"
 	return contract.Success(data, &meta)
+}
+
+// SetWatchlistStore allows injecting a custom or test watchlist store.
+func (s *Service) SetWatchlistStore(store WatchlistStore) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.watchlistStore = store
+}
+
+// GetWatchlists returns all watchlists.
+func (s *Service) GetWatchlists() contract.Response[[]Watchlist] {
+	s.mu.RLock()
+	store := s.watchlistStore
+	s.mu.RUnlock()
+
+	lists := store.List()
+	meta := contract.NewMeta("watchlist_store")
+	meta.Calendar = "shamsi"
+	meta.Timezone = "Asia/Tehran"
+	return contract.Success(lists, &meta)
+}
+
+// CreateWatchlist creates a new empty watchlist with the given name.
+func (s *Service) CreateWatchlist(name string) contract.Response[Watchlist] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	wl, err := s.watchlistStore.Create(name)
+	if err != nil {
+		return makeErrorResponse[Watchlist](contract.ErrInvalidArgument, err.Error(), false, nil)
+	}
+
+	meta := contract.NewMeta("watchlist_store")
+	return contract.Success(*wl, &meta)
+}
+
+// DeleteWatchlist deletes a watchlist by ID.
+func (s *Service) DeleteWatchlist(id string) contract.Response[string] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if err := s.watchlistStore.Delete(id); err != nil {
+		return makeErrorResponse[string](contract.ErrInvalidArgument, err.Error(), false, nil)
+	}
+
+	meta := contract.NewMeta("watchlist_store")
+	return contract.Success(fmt.Sprintf("دیده‌بان %s با موفقیت حذف شد", id), &meta)
+}
+
+// AddSymbolToWatchlist adds a symbol to a watchlist.
+func (s *Service) AddSymbolToWatchlist(id string, symbol string) contract.Response[Watchlist] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	wl, err := s.watchlistStore.AddSymbol(id, symbol)
+	if err != nil {
+		return makeErrorResponse[Watchlist](contract.ErrInvalidArgument, err.Error(), false, nil)
+	}
+
+	meta := contract.NewMeta("watchlist_store")
+	return contract.Success(*wl, &meta)
+}
+
+// RemoveSymbolFromWatchlist removes a symbol from a watchlist.
+func (s *Service) RemoveSymbolFromWatchlist(id string, symbol string) contract.Response[Watchlist] {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	wl, err := s.watchlistStore.RemoveSymbol(id, symbol)
+	if err != nil {
+		return makeErrorResponse[Watchlist](contract.ErrInvalidArgument, err.Error(), false, nil)
+	}
+
+	meta := contract.NewMeta("watchlist_store")
+	return contract.Success(*wl, &meta)
+}
+
+// GetWatchlistItems retrieves live market board data for all symbols in a watchlist.
+// Error isolation: failure for a single symbol does not abort the entire watchlist.
+func (s *Service) GetWatchlistItems(id string) contract.Response[[]WatchlistItemData] {
+	s.mu.RLock()
+	store := s.watchlistStore
+	client := s.tsetmcClient
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	wl, err := store.Get(id)
+	if err != nil {
+		return makeErrorResponse[[]WatchlistItemData](contract.ErrNotFound, err.Error(), false, nil)
+	}
+
+	items := make([]WatchlistItemData, 0, len(wl.Symbols))
+
+	if client == nil {
+		// Offline dev fallback
+		for _, sym := range wl.Symbols {
+			items = append(items, WatchlistItemData{
+				Symbol:          sym,
+				CompanyName:     sym + " (توسعه محلی)",
+				LastPrice:       5420,
+				ClosePrice:      5380,
+				YesterdayPrice:  5200,
+				PriceChange:     220,
+				PriceChangePct:  4.23,
+				CloseChangePct:  3.46,
+				HighPrice:       5460,
+				LowPrice:        5250,
+				Volume:          45000000,
+				Value:           242100000000,
+				TradesCount:     3200,
+				Status:          "مجاز",
+				BuyerPowerRatio: ptrFloat(1.35),
+			})
+		}
+		meta := contract.NewMeta("watchlist_dev")
+		meta.Calendar = "shamsi"
+		return contract.Success(items, &meta)
+	}
+
+	ctx, cancel := context.WithTimeout(parentCtx, 15*time.Second)
+	defer cancel()
+
+	for _, sym := range wl.Symbols {
+		p, pErr := client.GetSymbolPrice(ctx, sym)
+		if pErr != nil {
+			items = append(items, WatchlistItemData{
+				Symbol:       sym,
+				HasError:     true,
+				ErrorMessage: pErr.Error(),
+			})
+			continue
+		}
+
+		item := WatchlistItemData{
+			Symbol:         p.Symbol,
+			InsCode:        p.InsCode,
+			LastPrice:      p.LastTradePrice,
+			ClosePrice:     p.ClosingPrice,
+			YesterdayPrice: p.YesterdayPrice,
+			PriceChange:    p.PriceChange,
+			PriceChangePct: p.PriceChangePercent,
+			CloseChangePct: p.ClosingPriceChangePercent,
+			Volume:         p.TradeVolume,
+			Value:          p.TradeValue,
+			TradesCount:    p.TradeCount,
+			Status:         p.SymbolState,
+		}
+		if p.DayMaxPrice != nil {
+			item.HighPrice = *p.DayMaxPrice
+		}
+		if p.DayMinPrice != nil {
+			item.LowPrice = *p.DayMinPrice
+		}
+
+		// Optionally fetch client type for buyer power ratio
+		if ct, ctErr := client.GetSymbolClientType(ctx, sym); ctErr == nil && ct != nil {
+			item.BuyerPowerRatio = ct.BuyerPowerRatio
+		}
+
+		items = append(items, item)
+	}
+
+	meta := contract.NewMeta("watchlist_market_data")
+	meta.Calendar = "shamsi"
+	meta.Timezone = "Asia/Tehran"
+	return contract.Success(items, &meta)
+}
+
+func ptrFloat(v float64) *float64 {
+	return &v
 }
 

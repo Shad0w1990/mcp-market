@@ -179,3 +179,33 @@ export interface FundamentalsSummary {
   ratios: FinancialRatios;
 }
 
+export interface Watchlist {
+  id: string;
+  name: string;
+  symbols: string[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WatchlistItemData {
+  symbol: string;
+  ins_code?: string;
+  company_name: string;
+  last_price: number;
+  close_price: number;
+  yesterday_price: number;
+  price_change: number;
+  price_change_pct: number;
+  close_change_pct: number;
+  high_price: number;
+  low_price: number;
+  volume: number;
+  value: number;
+  trades_count: number;
+  status: string;
+  buyer_power_ratio?: number | null;
+  has_error?: boolean;
+  error_message?: string;
+}
+
+
