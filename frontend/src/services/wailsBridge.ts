@@ -18,6 +18,10 @@ import {
   TechnicalAnalysisResult,
   Watchlist,
   WatchlistItemData,
+  LMStudioSettings,
+  LMStudioStatus,
+  AskRequest,
+  AskResponse,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -49,6 +53,10 @@ declare global {
           SaveScreenerPreset: (preset: ScreenerPreset) => Promise<EnvelopeResponse<ScreenerPreset>>;
           DeleteScreenerPreset: (id: string) => Promise<EnvelopeResponse<string>>;
           RunScreener: (req: ScreenRequest) => Promise<EnvelopeResponse<ScreeningResult>>;
+          GetLMStudioConfig: () => Promise<EnvelopeResponse<LMStudioSettings>>;
+          SaveLMStudioConfig: (cfg: LMStudioSettings) => Promise<EnvelopeResponse<LMStudioSettings>>;
+          CheckLMStudioHealth: () => Promise<EnvelopeResponse<LMStudioStatus>>;
+          AskLMStudio: (req: AskRequest) => Promise<EnvelopeResponse<AskResponse>>;
         };
       };
     };
@@ -1494,6 +1502,147 @@ export async function runScreenerIPC(
     },
     meta: {
       source: 'screener_engine_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Fetches the current LM Studio settings.
+ */
+export async function fetchLMStudioConfigIPC(): Promise<EnvelopeResponse<LMStudioSettings>> {
+  if (window.go?.desktop?.Service?.GetLMStudioConfig) {
+    return await window.go.desktop.Service.GetLMStudioConfig();
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      base_url: 'http://localhost:1234/v1',
+      chat_model: 'deepseek-r1-distill-qwen-7b',
+      research_model: 'qwen2.5-coder-7b-instruct',
+      timeout_seconds: 90,
+      temperature: 0.2,
+      max_tokens: 4096,
+    },
+    meta: {
+      source: 'lmstudio_settings_store_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: { timeout_seconds: 'seconds', temperature: 'ratio_0_to_1' },
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Saves LM Studio settings.
+ */
+export async function saveLMStudioConfigIPC(cfg: LMStudioSettings): Promise<EnvelopeResponse<LMStudioSettings>> {
+  if (window.go?.desktop?.Service?.SaveLMStudioConfig) {
+    return await window.go.desktop.Service.SaveLMStudioConfig(cfg);
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: cfg,
+    meta: {
+      source: 'lmstudio_settings_store_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Checks connection and lists models from LM Studio local server.
+ */
+export async function checkLMStudioHealthIPC(): Promise<EnvelopeResponse<LMStudioStatus>> {
+  if (window.go?.desktop?.Service?.CheckLMStudioHealth) {
+    return await window.go.desktop.Service.CheckLMStudioHealth();
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      reachable: true,
+      base_url: 'http://localhost:1234/v1',
+      loaded_models: ['deepseek-r1-distill-qwen-7b', 'qwen2.5-coder-7b-instruct'],
+      active_chat_model: 'deepseek-r1-distill-qwen-7b',
+      active_research_model: 'qwen2.5-coder-7b-instruct',
+      latency_ms: 28,
+      checked_at: new Date().toISOString(),
+    },
+    meta: {
+      source: 'lmstudio_health_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: { latency_ms: 'ms' },
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Sends a structured prompt to LM Studio with reasoning extraction and factual verification.
+ */
+export async function askLMStudioIPC(req: AskRequest): Promise<EnvelopeResponse<AskResponse>> {
+  if (window.go?.desktop?.Service?.AskLMStudio) {
+    return await window.go.desktop.Service.AskLMStudio(req);
+  }
+
+  const mockReasoning = `۱. بررسی پرسش و زمینه عددی ورودی...
+۲. استخراج داده‌های صورت مالی و شاخص‌های آماری موجود در پرامپت:
+- نسبت P/E معادل ۵.۸ محاسبه شده است.
+- ارزش معاملات روزانه ۳۵۰ میلیارد ریال بوده است.
+۳. بررسی عدم ارائه پیش‌بینی قیمت آینده بر اساس اصل بازدارندگی از توصیه.
+۴. تدوین تحلیل توصیفی گذشته‌نگر بدون استفاده از واژگان سیگنالی.`;
+
+  const mockContent = `بر اساس داده‌های ارائه‌شده و آخرین گزارش‌های ثبت‌شده:
+- نسبت P/E نماد در سطح ۵.۸ واحد قرار دارد که در مقایسه با میانه صنعت در محدوده متعارف ارزیابی می‌شود.
+- [پالایش عبارت ورود: توصیه ورود/خرید یا تارگت قیمتی صادر نمی‌گردد]؛ داده‌های گذشته‌نگر نشان‌دهنده نقدشوندگی ۳۵۰ میلیارد ریال در معاملات اخیر است.
+- تصمیم‌گیری معاملاتی مستلزم تطبیق با استراتژی مدیریت ریسک و پرتفوی انفرادی سرمایه‌گذار است.`;
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      content: mockContent,
+      reasoning_content: mockReasoning,
+      model_used: req.use_model === 'research' ? 'qwen2.5-coder-7b-instruct' : 'deepseek-r1-distill-qwen-7b',
+      warnings: [
+        'پالایش سیگنال خرید یا ورود به سهم به صورت خودکار اعمال شد',
+      ],
+      mismatches: [],
+      statutory_disclaimer:
+        'پاسخ‌های ارائه‌شده توسط مدل هوش مصنوعی محلی صرفاً جنبه تحلیلی، پژوهشی و پردازش داده داشته و به هیچ عنوان سیگنال خرید/فروش، هدف قیمتی یا مشاوره سرمایه‌گذاری تلقی نمی‌شوند.',
+    },
+    meta: {
+      source: 'lmstudio_assistant_mock',
       fetched_at: new Date().toISOString(),
       timezone: 'Asia/Tehran',
       calendar: 'solar_hijri',

@@ -572,3 +572,47 @@ export interface ScreenRequest {
   config: ScreenerConfig;
   universe?: any[];
 }
+
+export interface LMStudioSettings {
+  base_url: string;
+  chat_model: string;
+  research_model: string;
+  timeout_seconds: number;
+  temperature: number;
+  max_tokens: number;
+}
+
+export interface LMStudioStatus {
+  reachable: boolean;
+  base_url: string;
+  loaded_models: string[];
+  active_chat_model: string;
+  active_research_model: string;
+  latency_ms: number;
+  checked_at: string;
+  error?: string;
+}
+
+export interface FactualMismatch {
+  number: number;
+  context: string;
+  message: string;
+}
+
+export interface AskRequest {
+  prompt: string;
+  system_prompt?: string;
+  use_model: string; // "chat" or "research"
+  model_override?: string;
+  verify_numbers?: boolean;
+  allowed_numbers?: number[];
+}
+
+export interface AskResponse {
+  content: string;
+  reasoning_content: string;
+  model_used: string;
+  warnings: string[];
+  mismatches: FactualMismatch[];
+  statutory_disclaimer: string;
+}

@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"mcp-market/internal/analysis/formulalab/llm"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/config"
 	"mcp-market/internal/contract"
@@ -548,6 +549,100 @@ func TestService_ScreenerIPC(t *testing.T) {
 	resDelete := svc.DeleteScreenerPreset(resSave.Data.ID)
 	if resDelete.Status != contract.StatusSuccess {
 		t.Fatalf("DeleteScreenerPreset failed: %v", resDelete.Error)
+	}
+}
+
+func TestService_LMStudioIPC(t *testing.T) {
+	tempDir, err := os.MkdirTemp("", "desktop_llm_test_*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	store, err := llm.NewSettingsStore(tempDir)
+	if err != nil {
+		t.Fatalf("failed to init SettingsStore: %v", err)
+	}
+
+	// 1. Mock LM Studio HTTP Server
+	mockServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/v1/models" {
+			_, _ = w.Write([]byte(`{"data": [{"id": "qwen3.8-9b-distill"}, {"id": "deepseek-r1-distill"}]}`))
+			return
+		}
+		if r.URL.Path == "/v1/chat/completions" {
+			_, _ = w.Write([]byte(`{
+				"choices": [
+					{
+						"message": {
+							"content": "نماد فولاد را بخرید چون تارگت قیمتی ۶۰۰۰ دارد.",
+							"reasoning_content": "تحلیل درون‌مدلی عمیق"
+						}
+					}
+				]
+			}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer mockServer.Close()
+
+	// Update base URL to mock server
+	cfg := store.Get()
+	cfg.BaseURL = mockServer.URL + "/v1"
+	_, _ = store.Save(cfg)
+
+	svc := NewService(config.DefaultConfig(), nil)
+	svc.SetLMStudioSettingsStore(store)
+
+	client := llm.NewClient(llm.Config{
+		BaseURL: cfg.BaseURL,
+		Model:   cfg.ChatModel,
+		Timeout: 5 * time.Second,
+	}, mockServer.Client())
+	svc.SetLMStudioAssistant(llm.NewAssistant(client, nil))
+
+	// 2. GetLMStudioConfig
+	resCfg := svc.GetLMStudioConfig()
+	if resCfg.Status != contract.StatusSuccess {
+		t.Fatalf("GetLMStudioConfig failed: %v", resCfg.Error)
+	}
+	if resCfg.Data.ChatModel == "" || resCfg.Data.ResearchModel == "" {
+		t.Errorf("Expected chat and research models, got %+v", resCfg.Data)
+	}
+
+	// 3. CheckLMStudioHealth
+	resHealth := svc.CheckLMStudioHealth()
+	if resHealth.Status != contract.StatusSuccess {
+		t.Fatalf("CheckLMStudioHealth failed: %v", resHealth.Error)
+	}
+	if !resHealth.Data.Reachable {
+		t.Errorf("Expected reachable=true for mock server")
+	}
+	if len(resHealth.Data.LoadedModels) != 2 {
+		t.Errorf("Expected 2 loaded models, got %v", resHealth.Data.LoadedModels)
+	}
+
+	// 4. AskLMStudio
+	resAsk := svc.AskLMStudio(llm.AskRequest{
+		Prompt:   "تحلیل نماد فولاد",
+		UseModel: "chat",
+	})
+	if resAsk.Status != contract.StatusSuccess {
+		t.Fatalf("AskLMStudio failed: %v", resAsk.Error)
+	}
+	if strings.Contains(resAsk.Data.Content, "بخرید") {
+		t.Errorf("expected 'بخرید' to be redacted from content")
+	}
+	if strings.Contains(resAsk.Data.Content, "تارگت قیمتی") {
+		t.Errorf("expected 'تارگت قیمتی' to be redacted from content")
+	}
+	if resAsk.Data.ReasoningContent != "تحلیل درون‌مدلی عمیق" {
+		t.Errorf("expected reasoning content, got %q", resAsk.Data.ReasoningContent)
+	}
+	if len(resAsk.Warnings) == 0 {
+		t.Errorf("expected statutory warning for sanitized advisory")
 	}
 }
 

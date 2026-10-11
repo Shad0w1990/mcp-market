@@ -11,6 +11,7 @@ import (
 
 	"mcp-market/internal/analysis/features"
 	"mcp-market/internal/analysis/formulalab"
+	"mcp-market/internal/analysis/formulalab/llm"
 	"mcp-market/internal/analysis/fundamentals"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/analysis/technical"
@@ -62,31 +63,62 @@ type Service struct {
 	cancel       context.CancelFunc
 	mu           sync.RWMutex
 
-	featureReg     *features.Registry
-	fundStore      fundamentals.Store
-	lifecycleMgr   *formulalab.LifecycleManager
-	watchlistStore WatchlistStore
-	screenerEngine *screener.Engine
-	presetStore    *screener.PresetStore
+	featureReg       *features.Registry
+	fundStore        fundamentals.Store
+	lifecycleMgr     *formulalab.LifecycleManager
+	watchlistStore   WatchlistStore
+	screenerEngine   *screener.Engine
+	presetStore      *screener.PresetStore
+	llmSettingsStore *llm.SettingsStore
+	llmAssistant     *llm.Assistant
 }
 
 // NewService creates a new desktop service instance.
 func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
 	wlStore, _ := NewFileWatchlistStore("")
 	pStore, _ := screener.NewPresetStore("")
+	llmStore, _ := llm.NewSettingsStore("")
+
+	var llmAsst *llm.Assistant
+	if llmStore != nil {
+		llmCfg := llmStore.Get()
+		llmCli := llm.NewClient(llm.Config{
+			BaseURL:     llmCfg.BaseURL,
+			Model:       llmCfg.ChatModel,
+			Timeout:     time.Duration(llmCfg.TimeoutSeconds) * time.Second,
+			Temperature: llmCfg.Temperature,
+		}, nil)
+		llmAsst = llm.NewAssistant(llmCli, features.DefaultRegistry())
+	}
 
 	return &Service{
-		cfg:            cfg,
-		tsetmcClient:   client,
-		codalClient:    codal.NewClient(codal.ClientOptions{}),
-		startTime:      time.Now(),
-		featureReg:     features.DefaultRegistry(),
-		fundStore:      fundamentals.NewMemoryStore(),
-		lifecycleMgr:   formulalab.NewLifecycleManager(),
-		watchlistStore: wlStore,
-		screenerEngine: screener.NewEngine(),
-		presetStore:    pStore,
+		cfg:              cfg,
+		tsetmcClient:     client,
+		codalClient:      codal.NewClient(codal.ClientOptions{}),
+		startTime:        time.Now(),
+		featureReg:       features.DefaultRegistry(),
+		fundStore:        fundamentals.NewMemoryStore(),
+		lifecycleMgr:     formulalab.NewLifecycleManager(),
+		watchlistStore:   wlStore,
+		screenerEngine:   screener.NewEngine(),
+		presetStore:      pStore,
+		llmSettingsStore: llmStore,
+		llmAssistant:     llmAsst,
 	}
+}
+
+// SetLMStudioAssistant allows injecting a custom or mock Assistant for testing.
+func (s *Service) SetLMStudioAssistant(asst *llm.Assistant) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.llmAssistant = asst
+}
+
+// SetLMStudioSettingsStore allows injecting a custom or mock SettingsStore for testing.
+func (s *Service) SetLMStudioSettingsStore(store *llm.SettingsStore) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.llmSettingsStore = store
 }
 
 // SetPresetStore allows injecting a custom or mock PresetStore for testing.
@@ -1239,5 +1271,158 @@ func (s *Service) getMarketUniverse() []screener.SymbolData {
 
 func ptrFloat(v float64) *float64 {
 	return &v
+}
+
+// GetLMStudioConfig retrieves local LM Studio connection and model settings.
+func (s *Service) GetLMStudioConfig() contract.Response[llm.LMStudioSettings] {
+	s.mu.RLock()
+	store := s.llmSettingsStore
+	s.mu.RUnlock()
+
+	if store == nil {
+		return makeErrorResponse[llm.LMStudioSettings](
+			contract.ErrInternal,
+			"مخزن تنظیمات LM Studio مقداردهی نشده است",
+			false,
+			nil,
+		)
+	}
+
+	cfg := store.Get()
+	meta := contract.NewMeta("lmstudio_settings_store")
+	return contract.Success(cfg, &meta)
+}
+
+// SaveLMStudioConfig persists updated LM Studio connection parameters and refreshes the client.
+func (s *Service) SaveLMStudioConfig(cfg llm.LMStudioSettings) contract.Response[llm.LMStudioSettings] {
+	s.mu.Lock()
+	store := s.llmSettingsStore
+	if store != nil {
+		saved, err := store.Save(cfg)
+		if err == nil {
+			// Refresh client and assistant
+			cli := llm.NewClient(llm.Config{
+				BaseURL:     saved.BaseURL,
+				Model:       saved.ChatModel,
+				Timeout:     time.Duration(saved.TimeoutSeconds) * time.Second,
+				Temperature: saved.Temperature,
+			}, nil)
+			s.llmAssistant = llm.NewAssistant(cli, s.featureReg)
+			s.mu.Unlock()
+			meta := contract.NewMeta("lmstudio_settings_store")
+			return contract.Success(saved, &meta)
+		}
+	}
+	s.mu.Unlock()
+
+	return makeErrorResponse[llm.LMStudioSettings](
+		contract.ErrInternal,
+		"ذخیره‌سازی تنظیمات LM Studio ناموفق بود",
+		false,
+		nil,
+	)
+}
+
+// CheckLMStudioHealth queries the local LM Studio instance for reachability and model list.
+func (s *Service) CheckLMStudioHealth() contract.Response[llm.LMStudioStatus] {
+	s.mu.RLock()
+	store := s.llmSettingsStore
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+
+	if store == nil {
+		return makeErrorResponse[llm.LMStudioStatus](
+			contract.ErrInternal,
+			"تنظیمات LM Studio در دسترس نیست",
+			false,
+			nil,
+		)
+	}
+
+	cfg := store.Get()
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	ctx, cancel := context.WithTimeout(parentCtx, 5*time.Second)
+	defer cancel()
+
+	cli := llm.NewClient(llm.Config{
+		BaseURL: cfg.BaseURL,
+		Model:   cfg.ChatModel,
+		Timeout: 5 * time.Second,
+	}, nil)
+
+	status, err := cli.CheckConnection(ctx)
+	status.ActiveChatModel = cfg.ChatModel
+	status.ActiveResearchModel = cfg.ResearchModel
+
+	meta := contract.NewMeta("lmstudio_local_endpoint")
+	if err != nil {
+		// Return partial diagnostic snapshot so UI displays friendly status card without throwing error
+		status.Reachable = false
+		status.Error = err.Error()
+		return contract.Success(*status, &meta)
+	}
+
+	return contract.Success(*status, &meta)
+}
+
+// AskLMStudio sends a query to LM Studio with reasoning extraction, advisory sanitization, and factual checks.
+func (s *Service) AskLMStudio(req llm.AskRequest) contract.Response[llm.AskResponse] {
+	s.mu.RLock()
+	asst := s.llmAssistant
+	store := s.llmSettingsStore
+	parentCtx := s.appCtx
+	s.mu.RUnlock()
+
+	if asst == nil || store == nil {
+		return makeErrorResponse[llm.AskResponse](
+			contract.ErrInternal,
+			"دستیار هوشمند یا کلاینت LM Studio مقداردهی نشده است",
+			false,
+			nil,
+		)
+	}
+
+	cfg := store.Get()
+	if req.UseModel == "research" && req.ModelOverride == "" {
+		req.ModelOverride = cfg.ResearchModel
+	} else if req.ModelOverride == "" {
+		req.ModelOverride = cfg.ChatModel
+	}
+
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+
+	timeoutSec := cfg.TimeoutSeconds
+	if timeoutSec <= 0 {
+		timeoutSec = 45
+	}
+	ctx, cancel := context.WithTimeout(parentCtx, time.Duration(timeoutSec)*time.Second)
+	defer cancel()
+
+	resp, err := asst.Ask(ctx, req)
+	if err != nil {
+		return makeErrorResponse[llm.AskResponse](
+			contract.ErrUpstreamUnavailable,
+			fmt.Sprintf("خطا در پاسخ‌دهی LM Studio: %v", err),
+			true,
+			map[string]any{"model": req.ModelOverride},
+		)
+	}
+
+	meta := contract.NewMeta("lmstudio_local_endpoint")
+	var warnings []contract.Warning
+	for _, w := range resp.Warnings {
+		warnings = append(warnings, contract.Warning{
+			Code:     "ADVISORY_FILTERED",
+			Message:  w,
+			Severity: "warning",
+		})
+	}
+
+	return contract.Success(*resp, &meta, warnings...)
 }
 

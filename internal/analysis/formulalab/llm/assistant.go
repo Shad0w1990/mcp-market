@@ -144,3 +144,68 @@ func CleanAndExtractJSON(raw string) string {
 	}
 	return strings.TrimSpace(trimmed)
 }
+
+// AskRequest parameters for prompting local LM Studio.
+type AskRequest struct {
+	Prompt         string    `json:"prompt"`
+	SystemPrompt   string    `json:"system_prompt,omitempty"`
+	UseModel       string    `json:"use_model"` // "chat" or "research"
+	ModelOverride  string    `json:"model_override,omitempty"`
+	VerifyNumbers  bool      `json:"verify_numbers"`
+	AllowedNumbers []float64 `json:"allowed_numbers,omitempty"`
+}
+
+// AskResponse contains sanitized answer, model reasoning chain, warnings, and mismatches.
+type AskResponse struct {
+	Content             string            `json:"content"`
+	ReasoningContent    string            `json:"reasoning_content"`
+	ModelUsed           string            `json:"model_used"`
+	Warnings            []string          `json:"warnings"`
+	Mismatches          []FactualMismatch `json:"mismatches"`
+	StatutoryDisclaimer string            `json:"statutory_disclaimer"`
+}
+
+// Ask queries LM Studio with reasoning extraction, advisory sanitization, and factual alignment verification.
+func (a *Assistant) Ask(ctx context.Context, req AskRequest) (*AskResponse, error) {
+	if strings.TrimSpace(req.Prompt) == "" {
+		return nil, errors.New("prompt cannot be empty")
+	}
+
+	systemPrompt := req.SystemPrompt
+	if systemPrompt == "" {
+		systemPrompt = "شما یک دستیار هوشمند و پژوهشگر آماری بورس تهران در سامانه IranMarketMCP هستید. پاسخ‌های شما صرفاً تحلیلی، علمی و مبتنی بر داده‌های گذشته‌نگر است. هرگز سیگنال خرید یا فروش، تارگت قیمتی یا توصیه سرمایه‌گذاری صادر نکنید."
+	}
+
+	modelToUse := req.ModelOverride
+	if modelToUse == "" {
+		modelToUse = a.client.config.Model
+	}
+
+	chatRes, err := a.client.CompleteChatWithReasoning(ctx, modelToUse, systemPrompt, req.Prompt, a.client.config.Temperature, 2048)
+	if err != nil {
+		return nil, err
+	}
+
+	// 1. Sanitize prohibited advisory phrases
+	sanitized, warnings := SanitizeAdvisoryPhrases(chatRes.Content)
+
+	// 2. Factual Number Alignment Assertion
+	var mismatches []FactualMismatch
+	if req.VerifyNumbers && len(req.AllowedNumbers) > 0 {
+		mismatches = VerifyFactualAlignment(sanitized, req.AllowedNumbers, 0.02)
+		if len(mismatches) > 0 {
+			warnings = append(warnings, fmt.Sprintf("تعداد %d عدد در متن خروجی مدل با ارقام قطعی جدول همخوانی ندارد (احتمال توهم).", len(mismatches)))
+		}
+	}
+
+	disclaimer := "پاسخ ارائه‌شده تولید مدل محلی بوده و صرفاً جنبه تحلیلی و آموزشی دارد؛ این متن به هیچ عنوان توصیه معاملاتی، هدف قیمتی یا سیگنال سرمایه‌گذاری محسوب نمی‌شود."
+
+	return &AskResponse{
+		Content:             sanitized,
+		ReasoningContent:    chatRes.ReasoningContent,
+		ModelUsed:           chatRes.ModelUsed,
+		Warnings:            warnings,
+		Mismatches:          mismatches,
+		StatutoryDisclaimer: disclaimer,
+	}, nil
+}

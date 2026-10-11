@@ -4,6 +4,7 @@ import { FeatureLibrary } from './components/FeatureLibrary';
 import { FormulaLab } from './components/FormulaLab';
 import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
+import { LMStudioView } from './components/LMStudioView';
 import { ScreenerView } from './components/ScreenerView';
 import { SymbolDetailView } from './components/SymbolDetailView';
 import { SymbolSearch } from './components/SymbolSearch';
@@ -19,6 +20,7 @@ type ActiveTab =
   | 'technical'
   | 'screener'
   | 'codal'
+  | 'lmstudio'
   | 'formulalab'
   | 'features'
   | 'fundamentals';
@@ -128,6 +130,12 @@ export const App: React.FC = () => {
           📑 اطلاعیه‌های کدال (Codal)
         </button>
         <button
+          className={`btn ${activeTab === 'lmstudio' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('lmstudio')}
+        >
+          🤖 دستیار هوشمند (LM Studio)
+        </button>
+        <button
           className={`btn ${activeTab === 'formulalab' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('formulalab')}
         >
@@ -184,6 +192,7 @@ export const App: React.FC = () => {
             onNavigateToSymbol={handleSelectSymbol}
           />
         )}
+        {activeTab === 'lmstudio' && <LMStudioView />}
         {activeTab === 'formulalab' && <FormulaLab />}
         {activeTab === 'features' && <FeatureLibrary />}
         {activeTab === 'fundamentals' && <FundamentalsView />}
