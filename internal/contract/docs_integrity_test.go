@@ -20,6 +20,7 @@ func TestDocs_IntegrityGuards(t *testing.T) {
 		"data_sources.md",
 		"research.md",
 		"lmstudio_setup.md",
+		"desktop_app.md",
 	}
 
 	docsDir := filepath.Join("..", "..", "docs")
