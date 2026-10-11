@@ -5,6 +5,7 @@ import { FeatureLibrary } from './components/FeatureLibrary';
 import { FormulaLab } from './components/FormulaLab';
 import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
+import { IdeaMinerView } from './components/IdeaMinerView';
 import { LMStudioView } from './components/LMStudioView';
 import { MacroView } from './components/MacroView';
 import { ResearchLabView } from './components/ResearchLabView';
@@ -26,6 +27,7 @@ type ActiveTab =
   | 'backtest'
   | 'researchlab'
   | 'macro'
+  | 'ideaminer'
   | 'selfverify'
   | 'codal'
   | 'lmstudio'
@@ -150,6 +152,12 @@ export const App: React.FC = () => {
           🌐 متغیرهای کلان (Macro)
         </button>
         <button
+          className={`btn ${activeTab === 'ideaminer' ? 'btn-primary' : 'btn-outline'}`}
+          onClick={() => setActiveTab('ideaminer')}
+        >
+          💡 ایده‌کاوی هوشمند (Miner)
+        </button>
+        <button
           className={`btn ${activeTab === 'selfverify' ? 'btn-primary' : 'btn-outline'}`}
           onClick={() => setActiveTab('selfverify')}
         >
@@ -223,6 +231,7 @@ export const App: React.FC = () => {
         )}
         {activeTab === 'researchlab' && <ResearchLabView />}
         {activeTab === 'macro' && <MacroView />}
+        {activeTab === 'ideaminer' && <IdeaMinerView />}
         {activeTab === 'selfverify' && <SelfVerificationView />}
         {activeTab === 'codal' && (
           <CodalView

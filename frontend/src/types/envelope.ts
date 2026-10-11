@@ -880,3 +880,60 @@ export interface MacroSnapshot {
   candidate_feature_keys: string[];
   statutory_disclaimer: string;
 }
+
+export interface IdeaSource {
+  id: string;
+  name: string;
+  url: string;
+  category: string;
+  last_crawled: string;
+  is_active: boolean;
+  robots_ok: boolean;
+}
+
+export interface MinedIdea {
+  id: string;
+  source_article_id: string;
+  original_headline: string;
+  suggested_title: string;
+  rationale: string;
+  target_sector: string;
+  formula_ast_json: string;
+  required_features: string[];
+  confidence_score: number;
+  injection_flagged: boolean;
+  mined_at: string;
+}
+
+export interface MineIdeasRequest {
+  source_ids?: string[];
+  max_items?: number;
+  sector?: string;
+}
+
+export interface MinedIdeasResult {
+  ideas: MinedIdea[];
+  processed_articles: number;
+  neutralized_attacks: number;
+  embedding_score: number;
+  statutory_disclaimer: string;
+}
+
+export interface EmbeddingSample {
+  text_a: string;
+  text_b: string;
+  similarity: number;
+  is_semantic: boolean;
+}
+
+export interface EmbeddingBenchmarkResult {
+  model_name: string;
+  language: string;
+  domain_corpus: string;
+  cosine_precision: number;
+  negative_control_sep: number;
+  evaluated_pairs_count: number;
+  sample_benchmarks: EmbeddingSample[];
+  is_qualified: boolean;
+  statutory_disclaimer: string;
+}

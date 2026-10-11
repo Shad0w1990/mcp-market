@@ -12,6 +12,7 @@ import (
 
 	"mcp-market/internal/analysis/backtest"
 	"mcp-market/internal/analysis/formulalab/llm"
+	"mcp-market/internal/analysis/ideaminer"
 	"mcp-market/internal/analysis/research"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/config"
@@ -826,3 +827,51 @@ func TestService_MacroIPC(t *testing.T) {
 		t.Errorf("expected non-existing indicator ID to fail")
 	}
 }
+
+func TestService_IdeaMinerIPC(t *testing.T) {
+	svc := NewService(config.DefaultConfig(), nil)
+
+	// 1. GetIdeaSources
+	resSources := svc.GetIdeaSources()
+	if resSources.Status != contract.StatusSuccess {
+		t.Fatalf("GetIdeaSources failed: %v", resSources.Error)
+	}
+	if resSources.Data == nil || len(*resSources.Data) == 0 {
+		t.Errorf("expected at least 1 idea source")
+	}
+
+	// 2. MineIdeas with anti-injection shield
+	resMine := svc.MineIdeas(ideaminer.MineIdeasRequest{
+		SourceIDs: []string{"donya_bourse", "bourse_press"},
+		MaxItems:  5,
+	})
+	if resMine.Status != contract.StatusSuccess {
+		t.Fatalf("MineIdeas failed: %v", resMine.Error)
+	}
+	if len(resMine.Data.Ideas) == 0 {
+		t.Errorf("expected mined ideas, got 0")
+	}
+	if resMine.Data.ProcessedArticles == 0 {
+		t.Errorf("expected processed articles > 0")
+	}
+	// At least 1 malicious article was included and neutralized
+	if resMine.Data.NeutralizedAttacks == 0 {
+		t.Errorf("expected at least 1 neutralized injection attack")
+	}
+	if resMine.Data.StatutoryDisclaimer == "" {
+		t.Errorf("expected statutory disclaimer in idea miner response")
+	}
+
+	// 3. EvaluatePersianEmbeddings
+	resEmbed := svc.EvaluatePersianEmbeddings()
+	if resEmbed.Status != contract.StatusSuccess {
+		t.Fatalf("EvaluatePersianEmbeddings failed: %v", resEmbed.Error)
+	}
+	if !resEmbed.Data.IsQualified {
+		t.Errorf("expected Persian embeddings to be qualified")
+	}
+	if resEmbed.Data.CosinePrecision < 0.80 {
+		t.Errorf("expected cosine precision >= 0.80, got %f", resEmbed.Data.CosinePrecision)
+	}
+}
+

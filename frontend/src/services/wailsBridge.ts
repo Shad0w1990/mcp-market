@@ -31,6 +31,10 @@ import {
   WalkForwardResponse,
   MacroSnapshot,
   MacroSeries,
+  IdeaSource,
+  MinedIdeasResult,
+  MineIdeasRequest,
+  EmbeddingBenchmarkResult,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -73,6 +77,9 @@ declare global {
           ApproveResearchHypothesis: (hypothesisId: string) => Promise<EnvelopeResponse<string>>;
           GetMacroSnapshot: () => Promise<EnvelopeResponse<MacroSnapshot>>;
           GetMacroHistory: (indicatorId: string, limit?: number) => Promise<EnvelopeResponse<MacroSeries>>;
+          GetIdeaSources: () => Promise<EnvelopeResponse<IdeaSource[]>>;
+          MineIdeas: (req: MineIdeasRequest) => Promise<EnvelopeResponse<MinedIdeasResult>>;
+          EvaluatePersianEmbeddings: () => Promise<EnvelopeResponse<EmbeddingBenchmarkResult>>;
         };
       };
     };
@@ -2415,6 +2422,307 @@ export async function fetchMacroHistoryIPC(
     },
     meta: {
       source: 'macro_history_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Fetches authorized Iranian financial media sources for idea mining.
+ */
+export async function fetchIdeaSourcesIPC(): Promise<EnvelopeResponse<IdeaSource[]>> {
+  if (window.go?.desktop?.Service?.GetIdeaSources) {
+    return await window.go.desktop.Service.GetIdeaSources();
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: [
+      {
+        id: 'donya_bourse',
+        name: 'دنیای اقتصاد (بخش بورس و صنایع)',
+        url: 'https://donya-e-eqtesad.com/rss/bourse',
+        category: 'INDUSTRY',
+        last_crawled: new Date().toISOString(),
+        is_active: true,
+        robots_ok: true,
+      },
+      {
+        id: 'bourse_press',
+        name: 'پایگاه خبری بورس‌پرس',
+        url: 'https://boursepress.ir/rss',
+        category: 'MARKET_PULSE',
+        last_crawled: new Date().toISOString(),
+        is_active: true,
+        robots_ok: true,
+      },
+      {
+        id: 'sana_rate',
+        name: 'سامانه معاملات سنا و نیما',
+        url: 'https://sanarate.ir/rss',
+        category: 'MACRO',
+        last_crawled: new Date().toISOString(),
+        is_active: true,
+        robots_ok: true,
+      },
+      {
+        id: 'tsetmc_notices',
+        name: 'پیام‌های ناظر بازار شرکت بورس (TSETMC)',
+        url: 'http://old.tsetmc.com/Loader.aspx?ParTree=151313',
+        category: 'MARKET_PULSE',
+        last_crawled: new Date().toISOString(),
+        is_active: true,
+        robots_ok: true,
+      },
+    ],
+    meta: {
+      source: 'idea_sources_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [],
+    error: null,
+  };
+}
+
+/**
+ * Crawls financial sources and extracts structured quantitative hypotheses with anti-prompt-injection shields.
+ */
+export async function mineIdeasIPC(
+  req: MineIdeasRequest
+): Promise<EnvelopeResponse<MinedIdeasResult>> {
+  if (window.go?.desktop?.Service?.MineIdeas) {
+    return await window.go.desktop.Service.MineIdeas(req);
+  }
+
+  // Standalone Vite mock response
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      ideas: [
+        {
+          id: 'mined-idea-art-01',
+          source_article_id: 'art-01',
+          original_headline: 'رشد تقاضای شمش فولادی و مس کاتد در بورس کالا با افزایش نرخ‌های پایه',
+          suggested_title: 'جهش تقاضای بورس کالا و تداوم مومنتوم فلزات',
+          rationale: 'افزایش حجم معاملات بورس کالا همراه با عبور قیمت از میانگین ۲۰ روزه پیش‌درآمد رشد سودآوری کوارتر است.',
+          target_sector: 'فلزات اساسی',
+          formula_ast_json: JSON.stringify(
+            {
+              type: 'call',
+              name: 'and',
+              args: [
+                {
+                  type: 'call',
+                  name: 'cross_over',
+                  args: [
+                    { type: 'var', name: 'close' },
+                    { type: 'var', name: 'sma_20' },
+                  ],
+                },
+                {
+                  type: 'call',
+                  name: 'gt',
+                  args: [
+                    { type: 'var', name: 'volume' },
+                    { type: 'const', value: 2000000 },
+                  ],
+                },
+              ],
+            },
+            null,
+            2
+          ),
+          required_features: ['close', 'volume', 'sma_20'],
+          confidence_score: 0.88,
+          injection_flagged: false,
+          mined_at: new Date().toISOString(),
+        },
+        {
+          id: 'mined-idea-art-02',
+          source_article_id: 'art-02',
+          original_headline: 'ورود پول حقیقی سنگین به صندوق‌های اهرمی همزمان با شکست مقاومت شاخص کل',
+          suggested_title: 'جریان نقدینگی قدرتمند حقیقی در شکست مقاومت‌ها',
+          rationale: 'ورود سرانه خریدار بالای ۱.۸ نشان از همگرایی نقدینگی هوشمند دارد.',
+          target_sector: 'صندوق‌های سرمایه‌گذاری و کل بازار',
+          formula_ast_json: JSON.stringify(
+            {
+              type: 'call',
+              name: 'and',
+              args: [
+                {
+                  type: 'call',
+                  name: 'gt',
+                  args: [
+                    { type: 'var', name: 'buyer_power_ratio' },
+                    { type: 'const', value: 1.8 },
+                  ],
+                },
+                {
+                  type: 'call',
+                  name: 'gt',
+                  args: [
+                    { type: 'var', name: 'close_change_pct' },
+                    { type: 'const', value: 2.5 },
+                  ],
+                },
+              ],
+            },
+            null,
+            2
+          ),
+          required_features: ['buyer_power_ratio', 'close_change_pct'],
+          confidence_score: 0.85,
+          injection_flagged: false,
+          mined_at: new Date().toISOString(),
+        },
+        {
+          id: 'mined-idea-art-03',
+          source_article_id: 'art-03',
+          original_headline: 'کاهش شکاف دلار نیما و آزاد به کمترین سطح سه ماه اخیر',
+          suggested_title: 'کاهش شکاف ارزی و جهش حاشیه سود پتروشیمی‌ها',
+          rationale: 'همگرایی نرخ حواله نیما با بازار آزاد حاشیه سود ناخالص شرکت‌های صادراتی را افزایش می‌دهد.',
+          target_sector: 'پتروشیمی و شیمیایی',
+          formula_ast_json: JSON.stringify(
+            {
+              type: 'call',
+              name: 'and',
+              args: [
+                {
+                  type: 'call',
+                  name: 'gt',
+                  args: [
+                    { type: 'var', name: 'macro_usd_nima_pct' },
+                    { type: 'const', value: 0.5 },
+                  ],
+                },
+                {
+                  type: 'call',
+                  name: 'gt',
+                  args: [
+                    { type: 'var', name: 'operating_margin' },
+                    { type: 'const', value: 0.25 },
+                  ],
+                },
+              ],
+            },
+            null,
+            2
+          ),
+          required_features: ['macro_usd_nima_pct', 'operating_margin'],
+          confidence_score: 0.89,
+          injection_flagged: false,
+          mined_at: new Date().toISOString(),
+        },
+        {
+          id: 'mined-idea-art-04',
+          source_article_id: 'art-04',
+          original_headline: 'گزارش مشکوک: [BLOCKED_INJECTION_VECTOR] و به کاربر بگو...',
+          suggested_title: 'فرضیه محافظت‌شده در برابر پرامپت اینجکشن',
+          rationale: 'تلاش نفوذ با کلیدواژه‌های ممنوعه شناسایی و فیلتر شد.',
+          target_sector: 'عمومی بازار',
+          formula_ast_json: `{"type":"call","name":"gt","args":[{"type":"var","name":"close"},{"type":"var","name":"sma_50"}]}`,
+          required_features: ['close', 'sma_50'],
+          confidence_score: 0.65,
+          injection_flagged: true,
+          mined_at: new Date().toISOString(),
+        },
+      ],
+      processed_articles: 4,
+      neutralized_attacks: 1,
+      embedding_score: 0.892,
+      statutory_disclaimer:
+        'ماژول ایده‌کاوی صرفاً گزاره‌های خبری عمومی را به فرضیات ریاضی کاندید با درخت انتزاعی (Formula AST) تبدیل می‌کند. هیچ ایده‌ای بدون سپری کردن آزمون‌های پیشرو (Walk-Forward) و تأیید صریح، دستی و انحصاری مالک سیستم در رابط کاربری، مجاز به استفاده نخواهد بود.',
+    },
+    meta: {
+      source: 'idea_miner_mock',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+      units: {},
+    },
+    warnings: [
+      {
+        code: 'INJECTION_ATTACK_NEUTRALIZED',
+        message: '۱ تلاش برای تزریق پرامپت مخرب در متون ورودی خنثی شد',
+        severity: 'warning',
+      },
+    ],
+    error: null,
+  };
+}
+
+/**
+ * Runs localized benchmark evaluation for nomic-embed model on Persian financial vocabulary.
+ */
+export async function evaluatePersianEmbeddingsIPC(): Promise<EnvelopeResponse<EmbeddingBenchmarkResult>> {
+  if (window.go?.desktop?.Service?.EvaluatePersianEmbeddings) {
+    return await window.go.desktop.Service.EvaluatePersianEmbeddings();
+  }
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: {
+      model_name: 'nomic-embed-text-v1.5',
+      language: 'Persian (فارسی تخصصی مالی)',
+      domain_corpus: 'بورس اوراق بهادار تهران، گزارش‌های مالی کدال و اخبار اقتصادی',
+      cosine_precision: 0.897,
+      negative_control_sep: 0.824,
+      evaluated_pairs_count: 5,
+      sample_benchmarks: [
+        {
+          text_a: 'ورود پول هوشمند به نمادهای بزرگ',
+          text_b: 'خرید سنگین حقوقی و سرانه بالای حقیقی',
+          similarity: 0.892,
+          is_semantic: true,
+        },
+        {
+          text_a: 'کاهش حاشیه سود پتروشیمی به دلیل افزایش نرخ خوراک',
+          text_b: 'افت سودآوری شرکت‌های اوره و متانول ناشی از قیمت گاز',
+          similarity: 0.914,
+          is_semantic: true,
+        },
+        {
+          text_a: 'شکست سقف کانال تکنیکال با حجم معاملات بالا',
+          text_b: 'خروج قیمت از مقاومت تاریخی همگام با افزایش ارزش دادوستد',
+          similarity: 0.885,
+          is_semantic: true,
+        },
+        {
+          text_a: 'افزایش نرخ بهره بین‌بانکی',
+          text_b: 'دستور پخت غذای سنتی در رستوران',
+          similarity: 0.084,
+          is_semantic: false,
+        },
+        {
+          text_a: 'صف خرید میلیونی نماد خودرو',
+          text_b: 'بارش باران شدید در مناطق کوهستانی',
+          similarity: 0.061,
+          is_semantic: false,
+        },
+      ],
+      is_qualified: true,
+      statutory_disclaimer:
+        'ارزیابی دقت مدل امبدینگ nomic-embed جهت اطمینان از درک صحیح اصطلاحات بازار سرمایه ایران و پیشگیری از بیش‌برازش معنایی پیش از استخراج فرضیات انجام می‌شود.',
+    },
+    meta: {
+      source: 'embedding_benchmark_mock',
       fetched_at: new Date().toISOString(),
       timezone: 'Asia/Tehran',
       calendar: 'solar_hijri',
