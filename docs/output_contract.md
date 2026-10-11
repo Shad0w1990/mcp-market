@@ -21,7 +21,7 @@
     "as_of": "16:46:57",
     "trading_date": "2026-10-11",
     "timezone": "Asia/Tehran",
-    "calendar": "hybrid",
+    "calendar": "gregorian",
     "is_cached": false,
     "cache_age_seconds": 0,
     "is_stale": false,
@@ -99,7 +99,7 @@
     "source": "system",
     "fetched_at": "2026-10-11T13:48:10Z",
     "timezone": "Asia/Tehran",
-    "calendar": "hybrid"
+    "calendar": "gregorian"
   },
   "warnings": [],
   "error": {
@@ -134,5 +134,7 @@
 
 7. **زمان‌ها و تاریخ‌ها:**
    - زمان واکشی (`fetched_at`): همواره قالب استاندارد ISO-8601 UTC (`YYYY-MM-DDTHH:MM:SSZ`).
+   - زمان انتشار و ارسال کدال (`publish_date_gregorian`, `sent_date_gregorian`): استاندارد ISO-8601 با آفست ساعت رسمی ایران (`YYYY-MM-DDTHH:MM:SS+03:30`) جهت جلوگیری از جابه‌جایی ۳.۵ ساعته و حفظ دقت تاریخی.
    - تاریخ بازار (`trading_date`): تاریخ میلادی نشست معاملاتی (`YYYY-MM-DD`).
-   - تاریخ کدال: پشتیبانی همزمان از تاریخ هجری شمسی استاندارد (`1403/07/28`) و میلادی معادل.
+   - سیستم تقویم (`meta.calendar`): برای ابزارهای TSETMC، تشخیص و تحلیل تکنیکال `"gregorian"` و برای ابزارهای کدال `"solar_hijri"`.
+

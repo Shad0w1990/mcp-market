@@ -169,7 +169,7 @@ Accept: application/json, text/plain, */*
 
 ### ۲.۶. تاریخچه قیمت‌های روزانه (Daily Historical Prices)
 - **URL:** `https://cdn.tsetmc.com/api/ClosingPrice/GetClosingPriceDailyList/{insCode}/{count}`
-- **پارامترها:** `count`: تعداد روزهای گذشته (مثلاً ۳۰، ۶۰، ۱۰۰).
+- **پارامترها:** `count`: تعداد روزهای گذشته (مثلاً ۳۰، ۶۰، ۱۰۰، ۳۰۰).
 - **خروجی:** آرایه‌ای از رکوردهای روزانه شامل تاریخ (`dEven` با فرمت YYYYMMDD)، قیمت پایانی، آخرین، حجم و ارزش.
 
 ---

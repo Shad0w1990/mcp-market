@@ -176,7 +176,7 @@
         "financial_period_shamsi": "1403/06/31",
         "financial_period_iso": "2024-09-21",
         "publish_date_shamsi": "1403/07/28 14:35:10",
-        "publish_date_gregorian": "2024-10-19T14:35:10Z",
+        "publish_date_gregorian": "2024-10-19T14:35:10+03:30",
         "is_audited": true,
         "currency": "IRR (Iranian Rial)",
         "web_url": "https://codal.ir/Reports/Decision.aspx?LetterSerial=1289456&rt=0&let=6",
@@ -188,7 +188,7 @@
     "source": "codal.ir",
     "fetched_at": "2026-10-11T13:48:27Z",
     "timezone": "Asia/Tehran",
-    "calendar": "jalali",
+    "calendar": "solar_hijri",
     "units": {
       "financial_values": "as_stated_in_codal_report"
     }
@@ -219,7 +219,7 @@
     "letter_code": "ن-30",
     "category": "گزارش فعالیت ماهانه",
     "publish_date_shamsi": "1403/07/28 14:35:10",
-    "publish_date_gregorian": "2024-10-19T14:35:10Z",
+    "publish_date_gregorian": "2024-10-19T14:35:10+03:30",
     "web_url": "https://codal.ir/Reports/Decision.aspx?LetterSerial=1289456&rt=0&let=6",
     "verified_metadata": {
       "is_audited": false,
@@ -242,7 +242,7 @@
     "source": "codal.ir",
     "fetched_at": "2026-10-11T13:48:27Z",
     "timezone": "Asia/Tehran",
-    "calendar": "jalali"
+    "calendar": "solar_hijri"
   },
   "warnings": [
     {
@@ -289,7 +289,7 @@
         "title": "گزارش فعالیت ماهانه دوره 1 ماهه منتهی به 1403/06/31",
         "letter_code": "ن-30",
         "publish_date_shamsi": "1403/07/28 14:35:10",
-        "publish_date_gregorian": "2024-10-19T14:35:10Z",
+        "publish_date_gregorian": "2024-10-19T14:35:10+03:30",
         "web_url": "https://codal.ir/Reports/Decision.aspx?LetterSerial=1289456&rt=0&let=6",
         "pdf_url": "https://codal.ir/Reports/DownloadFile.aspx?hs=1289456&ft=1005",
         "excel_url": "https://excel.codal.ir/service/Excel/GetAll/1289456/0",
@@ -308,7 +308,7 @@
     "source": "codal.ir",
     "fetched_at": "2026-10-11T13:48:27Z",
     "timezone": "Asia/Tehran",
-    "calendar": "jalali"
+    "calendar": "solar_hijri"
   },
   "warnings": [],
   "error": null

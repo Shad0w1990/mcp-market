@@ -366,7 +366,7 @@
       "records": [
         {
           "date_gregorian": "2026-10-11",
-          "date_shamsi": "1405/07/20",
+          "date_shamsi": "1405/07/19",
           "closing_price": 4180.0,
           "last_trade_price": 4220.0,
           "yesterday_price": 4100.0,
@@ -378,7 +378,7 @@
         },
         {
           "date_gregorian": "2026-10-10",
-          "date_shamsi": "1405/07/19",
+          "date_shamsi": "1405/07/18",
           "closing_price": 4100.0,
           "last_trade_price": 4120.0,
           "yesterday_price": 4050.0,
