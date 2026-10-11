@@ -156,6 +156,7 @@ func (se *SearchEngine) generateFormulas() []*formula.Formula {
 	featurePool := []string{
 		"sma_20", "wma_20", "reg_slope_20", "rsi_14", "atr_14",
 		"vol_ratio_20", "vol_zscore_20", "buyer_power_ratio", "net_individual_volume",
+		"pe_raw", "pb_raw", "roe", "debt_to_assets", "current_ratio", "operating_margin",
 	}
 
 	seen := make(map[string]bool)
@@ -182,7 +183,7 @@ func (se *SearchEngine) generateFormulas() []*formula.Formula {
 		addFormula(f)
 	}
 
-	// 2. Pairwise feature combinations
+	// 2. Multi-factor and neutralized combinations
 	binaryOps := []formula.BinaryOp{formula.OpAdd, formula.OpSub, formula.OpMul}
 	for len(formulas) < se.config.MaxCandidates {
 		f1 := featurePool[rng.Intn(len(featurePool))]
@@ -193,7 +194,7 @@ func (se *SearchEngine) generateFormulas() []*formula.Formula {
 		op := binaryOps[rng.Intn(len(binaryOps))]
 
 		var root formula.Node
-		variant := rng.Intn(3)
+		variant := rng.Intn(4)
 		switch variant {
 		case 0:
 			// Rank(f1) [op] Rank(f2)
@@ -223,6 +224,16 @@ func (se *SearchEngine) generateFormulas() []*formula.Formula {
 			root = &formula.SeriesNode{
 				Op:     formula.OpRollingMean,
 				Window: 3,
+				Arg: &formula.CrossSectionalNode{
+					Op:  formula.OpRank,
+					Arg: &formula.FeatureNode{Name: f1},
+				},
+			}
+		case 3:
+			// Neutralize(Rank(f1), "sector")
+			root = &formula.CrossSectionalNode{
+				Op:      formula.OpNeutralize,
+				GroupBy: "sector",
 				Arg: &formula.CrossSectionalNode{
 					Op:  formula.OpRank,
 					Arg: &formula.FeatureNode{Name: f1},

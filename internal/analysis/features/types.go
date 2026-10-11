@@ -25,21 +25,22 @@ const (
 
 // Bar represents a normalized daily trading record for a single symbol.
 type Bar struct {
-	Date                string    `json:"date"`        // YYYY-MM-DD
-	DateShamsi          string    `json:"date_shamsi"` // YYYY/MM/DD
-	Time                time.Time `json:"-"`
-	Open                float64   `json:"open"`
-	High                float64   `json:"high"`
-	Low                 float64   `json:"low"`
-	Close               float64   `json:"close"`
-	LastTrade           float64   `json:"last_trade"`
-	YesterdayPrice      float64   `json:"yesterday_price"`
-	Volume              int64     `json:"volume"`
-	Value               float64   `json:"value"`
-	TradesCount         int64     `json:"trades_count"`
-	SharesCount         int64     `json:"shares_count,omitempty"`      // Total company shares (e.g. for turnover)
-	FloatSharesRatio    *float64  `json:"float_shares_ratio,omitempty"` // Free float ratio
-	SectorCode          string    `json:"sector_code,omitempty"`       // Sector/industry code for cross-sectional neutralization
+	Symbol              string           `json:"symbol,omitempty"`
+	Date                string           `json:"date"`        // YYYY-MM-DD
+	DateShamsi          string           `json:"date_shamsi"` // YYYY/MM/DD
+	Time                time.Time        `json:"-"`
+	Open                float64          `json:"open"`
+	High                float64          `json:"high"`
+	Low                 float64          `json:"low"`
+	Close               float64          `json:"close"`
+	LastTrade           float64          `json:"last_trade"`
+	YesterdayPrice      float64          `json:"yesterday_price"`
+	Volume              int64            `json:"volume"`
+	Value               float64          `json:"value"`
+	TradesCount         int64            `json:"trades_count"`
+	SharesCount         int64            `json:"shares_count,omitempty"`      // Total company shares (e.g. for turnover)
+	FloatSharesRatio    *float64         `json:"float_shares_ratio,omitempty"` // Free float ratio
+	SectorCode          string           `json:"sector_code,omitempty"`       // Sector/industry code for cross-sectional neutralization
 
 	// Individual vs Institutional client trade flows (حقیقی / حقوقی)
 	IndividualBuyVol    int64 `json:"individual_buy_vol"`
@@ -50,6 +51,65 @@ type Bar struct {
 	InstitBuyCount      int64 `json:"instit_buy_count"`
 	InstitSellVol       int64 `json:"instit_sell_vol"`
 	InstitSellCount     int64 `json:"instit_sell_count"`
+
+	Fundamentals        *BarFundamentals `json:"fundamentals,omitempty"`
+}
+
+// BarFundamentals stores point-in-time fundamental metrics and staleness status for a trading bar.
+type BarFundamentals struct {
+	PublishDate        string   `json:"publish_date"`
+	PeriodMonths       int      `json:"period_months"`
+	ReportAgeDays      int      `json:"report_age_days"`
+	IsStale            bool     `json:"is_stale"`
+	CurrentRatio       *float64 `json:"current_ratio,omitempty"`
+	QuickRatio         *float64 `json:"quick_ratio,omitempty"`
+	CashRatio          *float64 `json:"cash_ratio,omitempty"`
+	DebtToAssets       *float64 `json:"debt_to_assets,omitempty"`
+	DebtToEquity       *float64 `json:"debt_to_equity,omitempty"`
+	FinancialLeverage  *float64 `json:"financial_leverage,omitempty"`
+	InterestCoverage   *float64 `json:"interest_coverage,omitempty"`
+	AssetTurnover      *float64 `json:"asset_turnover,omitempty"`
+	GrossMargin        *float64 `json:"gross_margin,omitempty"`
+	OperatingMargin    *float64 `json:"operating_margin,omitempty"`
+	NetMargin          *float64 `json:"net_margin,omitempty"`
+	ROA                *float64 `json:"roa,omitempty"`
+	ROE                *float64 `json:"roe,omitempty"`
+	BookValuePerShare  *float64 `json:"book_value_per_share,omitempty"`
+	PriceToBook        *float64 `json:"price_to_book,omitempty"`
+	PERatio            *float64 `json:"pe_ratio,omitempty"`
+	EPS                *float64 `json:"eps,omitempty"`
+	AccrualsRatio      *float64 `json:"accruals_ratio,omitempty"`
+	CashToNetIncome    *float64 `json:"cash_to_net_income,omitempty"`
+	YoYRevenueGrowth   *float64 `json:"yoy_revenue_growth,omitempty"`
+	YoYNetIncomeGrowth *float64 `json:"yoy_net_income_growth,omitempty"`
+}
+
+// StalenessPolicy configures when fundamental financial reports become stale.
+type StalenessPolicy struct {
+	MaxInterimDays int `json:"max_interim_days"` // Maximum allowed days for quarterly/interim reports (default: 180)
+	MaxAnnualDays  int `json:"max_annual_days"`  // Maximum allowed days for annual reports (default: 365)
+}
+
+// DefaultStalenessPolicy returns standard quantitative staleness thresholds.
+func DefaultStalenessPolicy() StalenessPolicy {
+	return StalenessPolicy{
+		MaxInterimDays: 180,
+		MaxAnnualDays:  365,
+	}
+}
+
+// MaxAllowedDays returns max staleness threshold in days for the given period duration.
+func (p StalenessPolicy) MaxAllowedDays(periodMonths int) int {
+	if periodMonths >= 12 {
+		if p.MaxAnnualDays <= 0 {
+			return 365
+		}
+		return p.MaxAnnualDays
+	}
+	if p.MaxInterimDays <= 0 {
+		return 180
+	}
+	return p.MaxInterimDays
 }
 
 // BarFromCandle converts an existing technical.Candle to a Bar.

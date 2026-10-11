@@ -537,6 +537,9 @@ func NewDefaultRegistry() *Registry {
 		},
 	})
 
+	// 10. Fundamental Features (Point-in-Time)
+	RegisterFundamentalFeatures(r)
+
 	return r
 }
 

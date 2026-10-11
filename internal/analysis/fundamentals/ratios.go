@@ -51,6 +51,8 @@ type FinancialRatios struct {
 	// Valuation & Book Value
 	BookValuePerShare  *float64 `json:"book_value_per_share"` // TotalEquity / SharesCount (Rials)
 	PriceToBook        *float64 `json:"price_to_book"`        // Unadjusted Price / BookValuePerShare
+	EPS                *float64 `json:"eps"`                  // Annualized NetIncome / SharesCount (Rials)
+	PriceToEarnings    *float64 `json:"price_to_earnings"`    // Unadjusted Price / EPS
 
 	// Earnings Quality & Cash Flow
 	AccrualsRatio      *float64 `json:"accruals_ratio"`       // (NetIncome - OperatingCashFlow) / TotalAssets
@@ -142,7 +144,13 @@ func ComputeRatios(report *ParsedReport, prevYearReport *ParsedReport, marketPri
 	// 1. Liquidity Ratios (not applicable to banks or investment holdings)
 	if indType == IndustryStandard {
 		curAssets := report.GetItem("total_current_assets")
+		if curAssets == nil {
+			curAssets = report.GetItem("current_assets")
+		}
 		curLiab := report.GetItem("total_current_liabilities")
+		if curLiab == nil {
+			curLiab = report.GetItem("current_liabilities")
+		}
 		r.CurrentRatio = safeDiv(curAssets, curLiab)
 
 		inv := report.GetItem("inventory")
@@ -236,13 +244,32 @@ func ComputeRatios(report *ParsedReport, prevYearReport *ParsedReport, marketPri
 	}
 
 	// 5. Valuation & Book Value
-	if totEquity != nil && sharesCount > 0 {
-		bv := *totEquity / float64(sharesCount)
+	effShares := sharesCount
+	if effShares <= 0 {
+		cap := report.GetItem("capital")
+		if cap != nil && *cap > 0 {
+			effShares = int64(*cap / 1000.0) // 1,000 Rials par value in Iran
+		}
+	}
+
+	if totEquity != nil && effShares > 0 {
+		bv := *totEquity / float64(effShares)
 		r.BookValuePerShare = &bv
 
 		if marketPrice > 0 && bv > 0 {
 			pb := marketPrice / bv
 			r.PriceToBook = &pb
+		}
+	}
+
+	if net != nil && effShares > 0 {
+		annNet := *net * annualFactor
+		eps := annNet / float64(effShares)
+		r.EPS = &eps
+
+		if marketPrice > 0 && eps > 0 {
+			pe := marketPrice / eps
+			r.PriceToEarnings = &pe
 		}
 	}
 

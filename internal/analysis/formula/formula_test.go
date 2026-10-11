@@ -389,3 +389,55 @@ func TestDeterminism(t *testing.T) {
 		}
 	}
 }
+
+func TestNeutralizeSizeAndSector(t *testing.T) {
+	universe, sectors := generateUniverse()
+	ctx, err := formula.NewEvalContext(universe, sectors, features.DefaultRegistry())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Neutralize by size
+	fSize := &formula.Formula{
+		ID:   "neut_size",
+		Name: "Neutralize Size",
+		Root: &formula.CrossSectionalNode{
+			Op:      formula.OpNeutralize,
+			GroupBy: "size",
+			Arg: &formula.CrossSectionalNode{
+				Op:  formula.OpRank,
+				Arg: &formula.FeatureNode{Name: "rsi_14"},
+			},
+		},
+	}
+
+	resSize, err := ctx.EvalUniverse(fSize)
+	if err != nil {
+		t.Fatalf("size neutralization failed: %v", err)
+	}
+	if len(resSize) != len(universe) {
+		t.Fatalf("expected results for %d symbols, got %d", len(universe), len(resSize))
+	}
+
+	// Neutralize by sector_and_size
+	fBoth := &formula.Formula{
+		ID:   "neut_both",
+		Name: "Neutralize Sector and Size",
+		Root: &formula.CrossSectionalNode{
+			Op:      formula.OpNeutralize,
+			GroupBy: "sector_and_size",
+			Arg: &formula.CrossSectionalNode{
+				Op:  formula.OpRank,
+				Arg: &formula.FeatureNode{Name: "rsi_14"},
+			},
+		},
+	}
+
+	resBoth, err := ctx.EvalUniverse(fBoth)
+	if err != nil {
+		t.Fatalf("sector_and_size neutralization failed: %v", err)
+	}
+	if len(resBoth) != len(universe) {
+		t.Fatalf("expected results for %d symbols, got %d", len(universe), len(resBoth))
+	}
+}

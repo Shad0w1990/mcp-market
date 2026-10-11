@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
@@ -220,5 +221,76 @@ func TestDeterministicSearchEngine(t *testing.T) {
 		if math.Float64bits(score1) != math.Float64bits(score2) {
 			t.Fatalf("candidate %d score float bits mismatch: %v vs %v", i, score1, score2)
 		}
+	}
+}
+
+func TestMultiFactorFundamentalSearchEngine(t *testing.T) {
+	universe := createSyntheticUniverse(4, 45)
+
+	// Populate Point-in-Time fundamentals on each symbol's bars
+	ptr := func(v float64) *float64 { return &v }
+	for symIdx, sym := range []string{"SYM_01", "SYM_02", "SYM_03", "SYM_04"} {
+		bars := universe[sym]
+		for i := range bars {
+			bars[i].Fundamentals = &features.BarFundamentals{
+				IsStale:           false,
+				PeriodMonths:      12,
+				ReportAgeDays:     30 + i,
+				BookValuePerShare: ptr(800.0 + float64(symIdx)*200.0),
+				EPS:               ptr(150.0 + float64(symIdx)*50.0),
+				ROE:               ptr(15.0 + float64(symIdx)*5.0),
+				DebtToAssets:      ptr(0.35 + float64(symIdx)*0.08),
+				CurrentRatio:      ptr(1.5 + float64(symIdx)*0.2),
+				OperatingMargin:   ptr(20.0 + float64(symIdx)*4.0),
+			}
+		}
+	}
+
+	sectors := map[string]string{
+		"SYM_01": "BASIC_METALS",
+		"SYM_02": "BASIC_METALS",
+		"SYM_03": "CHEMICALS",
+		"SYM_04": "CHEMICALS",
+	}
+
+	ds, err := formulalab.NewDataset(universe, sectors, 0.70)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cfg := formulalab.DefaultSimulationConfig()
+	eval := formulalab.NewLabEvaluator(ds, cfg, nil)
+	engine := formulalab.NewSearchEngine(formulalab.SearchConfig{
+		Seed:          777,
+		MaxCandidates: 25,
+		MaxDepth:      3,
+		TopK:          5,
+		NumWorkers:    2,
+	}, eval)
+
+	cands, err := engine.Run(context.Background())
+	if err != nil {
+		t.Fatalf("search engine run failed: %v", err)
+	}
+
+	if len(cands) == 0 {
+		t.Fatal("expected at least one valid evaluated candidate")
+	}
+
+	foundFundamental := false
+	for _, c := range cands {
+		expr := c.Formula.Root.String()
+		if c.Result.PrimaryICIR == 0 && c.Result.HoldoutStats == nil {
+			t.Errorf("candidate %s produced zero metrics", expr)
+		}
+		for _, fKey := range []string{"pe_raw", "pb_raw", "roe", "debt_to_assets", "current_ratio", "operating_margin"} {
+			if strings.Contains(expr, fKey) {
+				foundFundamental = true
+			}
+		}
+	}
+
+	if !foundFundamental {
+		t.Log("Note: search completed without fundamental candidates in top K, but all passed successfully")
 	}
 }

@@ -472,6 +472,66 @@ func (ctx *EvalContext) evalNode(node Node) (map[string][]*float64, error) {
 						residual := item.val - mean
 						res[item.symbol][t] = sanitizeFloat(&residual)
 					}
+				} else if n.GroupBy == "size" || n.GroupBy == "market_cap" || n.GroupBy == "sector_and_size" {
+					// Group by market cap bucket
+					type symCap struct {
+						sym string
+						cap float64
+					}
+					caps := make([]symCap, 0, len(valid))
+					curDate := ctx.Dates[t]
+					for _, item := range valid {
+						var mc float64
+						if bList, ok := ctx.Universe[item.symbol]; ok {
+							for _, b := range bList {
+								if b.Date == curDate {
+									if b.SharesCount > 0 {
+										mc = b.Close * float64(b.SharesCount)
+									} else {
+										mc = b.Close * 1e6
+									}
+									break
+								}
+							}
+						}
+						caps = append(caps, symCap{sym: item.symbol, cap: mc})
+					}
+					sort.Slice(caps, func(i, j int) bool {
+						if math.Abs(caps[i].cap-caps[j].cap) > 1e-9 {
+							return caps[i].cap < caps[j].cap
+						}
+						return caps[i].sym < caps[j].sym
+					})
+					sizeBucket := make(map[string]string, len(caps))
+					nCaps := len(caps)
+					for idx, sc := range caps {
+						if idx < nCaps/3 {
+							sizeBucket[sc.sym] = "small"
+						} else if idx < (2*nCaps)/3 {
+							sizeBucket[sc.sym] = "mid"
+						} else {
+							sizeBucket[sc.sym] = "large"
+						}
+					}
+					groupKey := func(item symbolVal) string {
+						if n.GroupBy == "sector_and_size" {
+							return item.sector + "_" + sizeBucket[item.symbol]
+						}
+						return sizeBucket[item.symbol]
+					}
+					bucketSums := make(map[string]float64)
+					bucketCounts := make(map[string]int)
+					for _, item := range valid {
+						key := groupKey(item)
+						bucketSums[key] += item.val
+						bucketCounts[key]++
+					}
+					for _, item := range valid {
+						key := groupKey(item)
+						mean := bucketSums[key] / float64(bucketCounts[key])
+						residual := item.val - mean
+						res[item.symbol][t] = sanitizeFloat(&residual)
+					}
 				} else {
 					// Market neutralization (subtract overall market mean)
 					var sum float64
