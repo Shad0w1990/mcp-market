@@ -200,3 +200,56 @@ type SymbolHistoryOutput struct {
 	Records         []HistoryDailyRecord `json:"records"`     // always [] if empty, never null
 	Meta            MetaInfo             `json:"meta"`
 }
+
+// MarketWatchItem represents a normalized snapshot row for one instrument in the full market watch.
+type MarketWatchItem struct {
+	InsCode           string           `json:"ins_code"`
+	ISIN              string           `json:"isin"`
+	Symbol            string           `json:"symbol"`
+	CompanyName       string           `json:"company_name"`
+	HEven             int              `json:"h_even"`
+	FirstPrice        float64          `json:"first_price"`
+	ClosePrice        float64          `json:"close_price"`
+	LastPrice         float64          `json:"last_price"`
+	TradesCount       int64            `json:"trades_count"`
+	Volume            int64            `json:"volume"`
+	Value             float64          `json:"value"`
+	MinPrice          float64          `json:"min_price"`
+	MaxPrice          float64          `json:"max_price"`
+	YesterdayPrice    float64          `json:"yesterday_price"`
+	EPS               float64          `json:"eps"`
+	PE                float64          `json:"pe"`
+	BaseVolume        int64            `json:"base_volume"`
+	Flow              int              `json:"flow"`
+	SectorCode        string           `json:"sector_code"`
+	SectorName        string           `json:"sector_name"`
+	PermittedMaxPrice float64          `json:"permitted_max_price"`
+	PermittedMinPrice float64          `json:"permitted_min_price"`
+	TotalShares       float64          `json:"total_shares"`
+	YVal              string           `json:"y_val"`
+	NAV               float64          `json:"nav"`
+	MarketBoardCode   string           `json:"market_board_code"`
+	MarketFlow        string           `json:"market_flow"`
+	MarketBoard       string           `json:"market_board"`
+	Bids              []OrderBookLevel `json:"bids"`
+	Asks              []OrderBookLevel `json:"asks"`
+}
+
+// MarketWatchOutput contains the market-wide snapshot for all instruments.
+type MarketWatchOutput struct {
+	Items []MarketWatchItem `json:"items"`
+	Meta  MetaInfo          `json:"meta"`
+}
+
+// ClientTypeAllItem holds individual and institutional trading volumes/counts for one instrument.
+type ClientTypeAllItem struct {
+	InsCode     string `json:"ins_code"`
+	BuyCountI   int64  `json:"buy_count_i"`
+	BuyCountN   int64  `json:"buy_count_n"`
+	BuyIVolume  int64  `json:"buy_i_volume"`
+	BuyNVolume  int64  `json:"buy_n_volume"`
+	SellCountI  int64  `json:"sell_count_i"`
+	SellCountN  int64  `json:"sell_count_n"`
+	SellIVolume int64  `json:"sell_i_volume"`
+	SellNVolume int64  `json:"sell_n_volume"`
+}

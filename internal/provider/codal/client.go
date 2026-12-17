@@ -25,6 +25,8 @@ var (
 	ErrDisclosureNotFound = errors.New("codal disclosure not found")
 	// ErrInvalidShamsiDate is returned when a Shamsi date parameter is malformed
 	ErrInvalidShamsiDate = errors.New("invalid Shamsi date format (expected YYYY/MM/DD)")
+
+	periodEndRegex = regexp.MustCompile(`منتهی به\s*([۰-۹0-9\/\-]+)`)
 )
 
 // Client handles interaction with the Codal search API
@@ -105,6 +107,14 @@ func NewClient(opts ClientOptions) *Client {
 	}
 }
 
+// PurgeExpired cleans up expired entries from the Codal search cache.
+func (c *Client) PurgeExpired() int {
+	if c == nil || c.cache == nil {
+		return 0
+	}
+	return c.cache.PurgeExpired()
+}
+
 // SearchDisclosures queries Codal announcements matching the parameters
 func (c *Client) SearchDisclosures(ctx context.Context, params SearchDisclosuresParams) (*SearchDisclosuresResult, error) {
 	// Validate dates if provided
@@ -127,18 +137,27 @@ func (c *Client) SearchDisclosures(ctx context.Context, params SearchDisclosures
 		params.Page = 1
 	}
 
-	// Normalize symbol if provided
+	pageSize := 20
+	if params.PageSize > 0 && params.PageSize < pageSize {
+		pageSize = params.PageSize
+	}
+
+	// Normalize symbol and letter code if provided
 	normSymbol := normalizer.NormalizePersian(params.Symbol)
+	normLetterCode := normalizer.NormalizePersian(params.LetterCode)
 
 	// Build cache key
-	cacheKey := fmt.Sprintf("codal:search:%s:%s:%d:%s:%s:%d:%d",
+	cacheKey := fmt.Sprintf("codal:search:%s:%s:%d:%s:%s:%s:%d:%d:%d:%t",
 		normSymbol,
 		normalizer.NormalizePersian(params.CompanyName),
 		params.Category,
+		normLetterCode,
 		params.FromDate,
 		params.ToDate,
 		params.TracingNo,
 		params.Page,
+		pageSize,
+		params.AuditedOnly,
 	)
 
 	if c.cache != nil {
@@ -229,12 +248,11 @@ func (c *Client) SearchDisclosures(ctx context.Context, params SearchDisclosures
 	}
 
 	// Transform letters to normalized disclosures
-	pageSize := 20
-	if params.PageSize > 0 && params.PageSize < pageSize {
-		pageSize = params.PageSize
+	limit := len(raw.Letters)
+	if pageSize < limit {
+		limit = pageSize
 	}
-
-	disclosures := make([]Disclosure, 0, len(raw.Letters))
+	disclosures := make([]Disclosure, 0, limit)
 	now := time.Now().UTC()
 
 	for _, l := range raw.Letters {
@@ -247,7 +265,7 @@ func (c *Client) SearchDisclosures(ctx context.Context, params SearchDisclosures
 
 	totalPages := 0
 	if raw.Total > 0 {
-		totalPages = (raw.Total + 19) / 20
+		totalPages = (raw.Total + pageSize - 1) / pageSize
 	}
 
 	result := &SearchDisclosuresResult{
@@ -496,8 +514,7 @@ func (c *Client) normalizeRawLetter(l RawLetter, now time.Time) Disclosure {
 
 	// Extract fiscal end date from title if present
 	var periodShamsi, periodISO *string
-	periodRe := regexp.MustCompile(`منتهی به\s*([۰-۹0-9\/\-]+)`)
-	matches := periodRe.FindStringSubmatch(l.Title)
+	matches := periodEndRegex.FindStringSubmatch(l.Title)
 	if len(matches) > 1 {
 		ps := normalizer.NormalizeDigits(matches[1])
 		periodShamsi = &ps
@@ -631,18 +648,19 @@ func (c *Client) extractFinancialReport(d Disclosure) FinancialReport {
 }
 
 func (c *Client) detectCategoryFromTitle(title, letterCode string) string {
+	norm := normalizer.NormalizePersian(title)
 	switch {
-	case strings.Contains(title, "صورت‌های مالی") || strings.Contains(title, "اطلاعات و صورت‌های"):
+	case strings.Contains(norm, "صورت های مالی") || strings.Contains(norm, "اطلاعات و صورت های"):
 		return "Financial Statements (صورتهای مالی)"
-	case strings.Contains(title, "فعالیت ماهانه"):
+	case strings.Contains(norm, "فعالیت ماهانه"):
 		return "Monthly Activity (گزارش فعالیت ماهانه)"
-	case strings.Contains(title, "مجمع") || strings.Contains(title, "تصمیمات مجمع"):
+	case strings.Contains(norm, "مجمع") || strings.Contains(norm, "تصمیمات مجمع"):
 		return "General Assembly (مجامع عمومی)"
-	case strings.Contains(title, "افزایش سرمایه"):
+	case strings.Contains(norm, "افزایش سرمایه"):
 		return "Capital Increase (افزایش سرمایه)"
-	case strings.Contains(title, "افشای اطلاعات بااهمیت"):
+	case strings.Contains(norm, "افشای اطلاعات بااهمیت"):
 		return "Material Disclosure (افشای اطلاعات بااهمیت)"
-	case strings.Contains(title, "تفسیری"):
+	case strings.Contains(norm, "تفسیری"):
 		return "MD&A (گزارش تفسیری مدیریت)"
 	default:
 		return "Corporate Disclosure (سایر اطلاعیه‌ها)"

@@ -26,6 +26,8 @@ func TestLoadConfigFromEnv(t *testing.T) {
 	os.Setenv("MCP_TIMEOUT_SECONDS", "45")
 	os.Setenv("MCP_MAX_CONCURRENCY", "20")
 	os.Setenv("MCP_VERBOSE", "true")
+	os.Setenv("TSETMC_RATE_LIMIT_RPS", "7.5")
+	os.Setenv("CODAL_RATE_LIMIT_RPS", "3.25")
 
 	defer func() {
 		os.Unsetenv("MCP_SERVER_NAME")
@@ -34,6 +36,8 @@ func TestLoadConfigFromEnv(t *testing.T) {
 		os.Unsetenv("MCP_TIMEOUT_SECONDS")
 		os.Unsetenv("MCP_MAX_CONCURRENCY")
 		os.Unsetenv("MCP_VERBOSE")
+		os.Unsetenv("TSETMC_RATE_LIMIT_RPS")
+		os.Unsetenv("CODAL_RATE_LIMIT_RPS")
 	}()
 
 	cfg := LoadConfig()
@@ -54,5 +58,25 @@ func TestLoadConfigFromEnv(t *testing.T) {
 	}
 	if !cfg.EnableVerbose {
 		t.Errorf("expected EnableVerbose true, got false")
+	}
+	if cfg.TSETMCRateLimitRPS != 7.5 {
+		t.Errorf("expected TSETMCRateLimitRPS 7.5, got %v", cfg.TSETMCRateLimitRPS)
+	}
+	if cfg.CodalRateLimitRPS != 3.25 {
+		t.Errorf("expected CodalRateLimitRPS 3.25, got %v", cfg.CodalRateLimitRPS)
+	}
+}
+
+func TestLoadConfigFromEnv_InvalidRateLimitsKeepDefaults(t *testing.T) {
+	t.Setenv("TSETMC_RATE_LIMIT_RPS", "-2")
+	t.Setenv("CODAL_RATE_LIMIT_RPS", "not-a-number")
+
+	cfg := LoadConfig()
+	def := DefaultConfig()
+	if cfg.TSETMCRateLimitRPS != def.TSETMCRateLimitRPS {
+		t.Errorf("expected default TSETMCRateLimitRPS %v, got %v", def.TSETMCRateLimitRPS, cfg.TSETMCRateLimitRPS)
+	}
+	if cfg.CodalRateLimitRPS != def.CodalRateLimitRPS {
+		t.Errorf("expected default CodalRateLimitRPS %v, got %v", def.CodalRateLimitRPS, cfg.CodalRateLimitRPS)
 	}
 }

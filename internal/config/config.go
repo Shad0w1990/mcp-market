@@ -15,6 +15,7 @@ type Config struct {
 	MaxConcurrency     int           `json:"max_concurrency"`
 	EnableVerbose      bool          `json:"enable_verbose"`
 	TSETMCBaseURL      string        `json:"tsetmc_base_url"`
+	OldTSETMCBaseURL   string        `json:"old_tsetmc_base_url"`
 	TSETMCRateLimitRPS float64       `json:"tsetmc_rate_limit_rps"`
 	CodalBaseURL       string        `json:"codal_base_url"`
 	CodalWebBaseURL    string        `json:"codal_web_base_url"`
@@ -31,7 +32,8 @@ func DefaultConfig() *Config {
 		MaxConcurrency:     10,
 		EnableVerbose:      false,
 		TSETMCBaseURL:      "https://cdn.tsetmc.com",
-		TSETMCRateLimitRPS: 2.5,
+		OldTSETMCBaseURL:   "https://old.tsetmc.com",
+		TSETMCRateLimitRPS: 4.5,
 		CodalBaseURL:       "https://search.codal.ir",
 		CodalWebBaseURL:    "https://codal.ir",
 		CodalRateLimitRPS:  2.0,
@@ -67,11 +69,24 @@ func LoadConfig() *Config {
 	if val := os.Getenv("TSETMC_BASE_URL"); val != "" {
 		cfg.TSETMCBaseURL = val
 	}
+	if val := os.Getenv("OLD_TSETMC_BASE_URL"); val != "" {
+		cfg.OldTSETMCBaseURL = val
+	}
+	if val := os.Getenv("TSETMC_RATE_LIMIT_RPS"); val != "" {
+		if rps, err := strconv.ParseFloat(val, 64); err == nil && rps > 0 {
+			cfg.TSETMCRateLimitRPS = rps
+		}
+	}
 	if val := os.Getenv("CODAL_BASE_URL"); val != "" {
 		cfg.CodalBaseURL = val
 	}
 	if val := os.Getenv("CODAL_WEB_BASE_URL"); val != "" {
 		cfg.CodalWebBaseURL = val
+	}
+	if val := os.Getenv("CODAL_RATE_LIMIT_RPS"); val != "" {
+		if rps, err := strconv.ParseFloat(val, 64); err == nil && rps > 0 {
+			cfg.CodalRateLimitRPS = rps
+		}
 	}
 
 	return cfg

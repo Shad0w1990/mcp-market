@@ -8,6 +8,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"sort"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -26,6 +28,7 @@ var (
 // ClientOptions configures the TSETMC HTTP client.
 type ClientOptions struct {
 	BaseURL        string
+	OldBaseURL     string
 	UserAgent      string
 	RequestTimeout time.Duration
 	RateLimitRPS   float64
@@ -33,32 +36,37 @@ type ClientOptions struct {
 	MaxConcurrent  int
 
 	// Cache TTLs
-	SearchTTL     time.Duration
-	OverviewTTL   time.Duration
-	InfoTTL       time.Duration
-	PriceTTL      time.Duration
-	OrderBookTTL  time.Duration
-	ClientTypeTTL time.Duration
-	HistoryTTL    time.Duration
+	SearchTTL        time.Duration
+	OverviewTTL      time.Duration
+	InfoTTL          time.Duration
+	PriceTTL         time.Duration
+	OrderBookTTL     time.Duration
+	ClientTypeTTL    time.Duration
+	HistoryTTL       time.Duration
+	MarketWatchTTL   time.Duration
+	StaticDataTTL    time.Duration
 }
 
 // DefaultClientOptions returns robust defaults for TSETMC interaction.
 func DefaultClientOptions() ClientOptions {
 	return ClientOptions{
 		BaseURL:        "https://cdn.tsetmc.com",
+		OldBaseURL:     "https://old.tsetmc.com",
 		UserAgent:      "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
 		RequestTimeout: 12 * time.Second,
-		RateLimitRPS:   2.5,
-		Burst:          4,
-		MaxConcurrent:  4,
+		RateLimitRPS:   4.5,
+		Burst:          10,
+		MaxConcurrent:  8,
 
-		SearchTTL:     10 * time.Minute,
-		OverviewTTL:   30 * time.Second,
-		InfoTTL:       1 * time.Hour,
-		PriceTTL:      15 * time.Second,
-		OrderBookTTL:  10 * time.Second,
-		ClientTypeTTL: 30 * time.Second,
-		HistoryTTL:    5 * time.Minute,
+		SearchTTL:      10 * time.Minute,
+		OverviewTTL:    30 * time.Second,
+		InfoTTL:        1 * time.Hour,
+		PriceTTL:       15 * time.Second,
+		OrderBookTTL:   10 * time.Second,
+		ClientTypeTTL:  30 * time.Second,
+		HistoryTTL:     5 * time.Minute,
+		MarketWatchTTL: 30 * time.Second,
+		StaticDataTTL:  24 * time.Hour,
 	}
 }
 
@@ -69,14 +77,17 @@ type Client struct {
 	limiter    *ratelimit.Limiter
 
 	// Typed Caches
-	searchCache     *cache.Cache[SearchSymbolsOutput]
-	overviewCache   *cache.Cache[MarketOverviewOutput]
-	infoCache       *cache.Cache[SymbolInfoOutput]
-	priceCache      *cache.Cache[SymbolPriceOutput]
-	orderBookCache  *cache.Cache[OrderBookOutput]
-	clientTypeCache *cache.Cache[ClientTypeOutput]
-	historyCache    *cache.Cache[SymbolHistoryOutput]
-	insCodeMap      *cache.Cache[string] // Symbol -> InsCode
+	searchCache        *cache.Cache[SearchSymbolsOutput]
+	overviewCache      *cache.Cache[MarketOverviewOutput]
+	infoCache          *cache.Cache[SymbolInfoOutput]
+	priceCache         *cache.Cache[SymbolPriceOutput]
+	orderBookCache     *cache.Cache[OrderBookOutput]
+	clientTypeCache    *cache.Cache[ClientTypeOutput]
+	historyCache       *cache.Cache[SymbolHistoryOutput]
+	insCodeMap         *cache.Cache[string] // Symbol -> InsCode
+	sectorMapCache     *cache.Cache[map[string]string]
+	marketWatchCache   *cache.Cache[MarketWatchOutput]
+	clientTypeAllCache *cache.Cache[map[string]ClientTypeAllItem]
 }
 
 // NewClient creates a new TSETMC API Client.
@@ -84,11 +95,20 @@ func NewClient(opts ClientOptions) *Client {
 	if opts.BaseURL == "" {
 		opts.BaseURL = "https://cdn.tsetmc.com"
 	}
+	if opts.OldBaseURL == "" {
+		opts.OldBaseURL = "https://old.tsetmc.com"
+	}
 	if opts.UserAgent == "" {
 		opts.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
 	}
 	if opts.RequestTimeout <= 0 {
 		opts.RequestTimeout = 12 * time.Second
+	}
+	if opts.MarketWatchTTL <= 0 {
+		opts.MarketWatchTTL = 30 * time.Second
+	}
+	if opts.StaticDataTTL <= 0 {
+		opts.StaticDataTTL = 24 * time.Hour
 	}
 
 	transport := &http.Transport{
@@ -107,23 +127,117 @@ func NewClient(opts ClientOptions) *Client {
 	limiter := ratelimit.NewLimiter(opts.RateLimitRPS, opts.Burst, opts.MaxConcurrent)
 
 	return &Client{
-		opts:            opts,
-		httpClient:      httpClient,
-		limiter:         limiter,
-		searchCache:     cache.New[SearchSymbolsOutput](),
-		overviewCache:   cache.New[MarketOverviewOutput](),
-		infoCache:       cache.New[SymbolInfoOutput](),
-		priceCache:      cache.New[SymbolPriceOutput](),
-		orderBookCache:  cache.New[OrderBookOutput](),
-		clientTypeCache: cache.New[ClientTypeOutput](),
-		historyCache:    cache.New[SymbolHistoryOutput](),
-		insCodeMap:      cache.New[string](),
+		opts:               opts,
+		httpClient:         httpClient,
+		limiter:            limiter,
+		searchCache:        cache.New[SearchSymbolsOutput](),
+		overviewCache:      cache.New[MarketOverviewOutput](),
+		infoCache:          cache.New[SymbolInfoOutput](),
+		priceCache:         cache.New[SymbolPriceOutput](),
+		orderBookCache:     cache.New[OrderBookOutput](),
+		clientTypeCache:    cache.New[ClientTypeOutput](),
+		historyCache:       cache.New[SymbolHistoryOutput](),
+		insCodeMap:         cache.New[string](),
+		sectorMapCache:     cache.New[map[string]string](),
+		marketWatchCache:   cache.New[MarketWatchOutput](),
+		clientTypeAllCache: cache.New[map[string]ClientTypeAllItem](),
 	}
 }
 
-// doRequest performs a rate-limited HTTP GET request with retries on transient errors.
+// ClearCache flushes all cached responses across all typed caches.
+func (c *Client) ClearCache() {
+	if c == nil {
+		return
+	}
+	if c.searchCache != nil {
+		c.searchCache.Clear()
+	}
+	if c.overviewCache != nil {
+		c.overviewCache.Clear()
+	}
+	if c.infoCache != nil {
+		c.infoCache.Clear()
+	}
+	if c.priceCache != nil {
+		c.priceCache.Clear()
+	}
+	if c.orderBookCache != nil {
+		c.orderBookCache.Clear()
+	}
+	if c.clientTypeCache != nil {
+		c.clientTypeCache.Clear()
+	}
+	if c.historyCache != nil {
+		c.historyCache.Clear()
+	}
+	if c.insCodeMap != nil {
+		c.insCodeMap.Clear()
+	}
+	if c.sectorMapCache != nil {
+		c.sectorMapCache.Clear()
+	}
+	if c.marketWatchCache != nil {
+		c.marketWatchCache.Clear()
+	}
+	if c.clientTypeAllCache != nil {
+		c.clientTypeAllCache.Clear()
+	}
+}
+
+// PurgeExpired removes expired entries across all typed caches and returns the total purged count.
+func (c *Client) PurgeExpired() int {
+	if c == nil {
+		return 0
+	}
+	purged := 0
+	if c.searchCache != nil {
+		purged += c.searchCache.PurgeExpired()
+	}
+	if c.overviewCache != nil {
+		purged += c.overviewCache.PurgeExpired()
+	}
+	if c.infoCache != nil {
+		purged += c.infoCache.PurgeExpired()
+	}
+	if c.priceCache != nil {
+		purged += c.priceCache.PurgeExpired()
+	}
+	if c.orderBookCache != nil {
+		purged += c.orderBookCache.PurgeExpired()
+	}
+	if c.clientTypeCache != nil {
+		purged += c.clientTypeCache.PurgeExpired()
+	}
+	if c.historyCache != nil {
+		purged += c.historyCache.PurgeExpired()
+	}
+	if c.insCodeMap != nil {
+		purged += c.insCodeMap.PurgeExpired()
+	}
+	if c.sectorMapCache != nil {
+		purged += c.sectorMapCache.PurgeExpired()
+	}
+	if c.marketWatchCache != nil {
+		purged += c.marketWatchCache.PurgeExpired()
+	}
+	if c.clientTypeAllCache != nil {
+		purged += c.clientTypeAllCache.PurgeExpired()
+	}
+	return purged
+}
+
+// doRequest performs a rate-limited HTTP GET request against BaseURL with retries.
 func (c *Client) doRequest(ctx context.Context, endpoint string) ([]byte, error) {
-	reqURL := fmt.Sprintf("%s%s", c.opts.BaseURL, endpoint)
+	return c.doURLRequest(ctx, fmt.Sprintf("%s%s", strings.TrimRight(c.opts.BaseURL, "/"), endpoint))
+}
+
+// doOldRequest performs a rate-limited HTTP GET request against OldBaseURL with retries.
+func (c *Client) doOldRequest(ctx context.Context, endpoint string) ([]byte, error) {
+	return c.doURLRequest(ctx, fmt.Sprintf("%s%s", strings.TrimRight(c.opts.OldBaseURL, "/"), endpoint))
+}
+
+// doURLRequest performs a rate-limited HTTP GET request to a full URL with retries on transient errors.
+func (c *Client) doURLRequest(ctx context.Context, reqURL string) ([]byte, error) {
 
 	var lastErr error
 	maxRetries := 2
@@ -839,6 +953,15 @@ func (c *Client) GetSymbolClientType(ctx context.Context, symbolOrInsCode string
 
 // GetSymbolHistory returns daily historical closing prices.
 func (c *Client) GetSymbolHistory(ctx context.Context, symbolOrInsCode string, limit int) (*SymbolHistoryOutput, error) {
+	return c.getSymbolHistoryInternal(ctx, symbolOrInsCode, "", limit)
+}
+
+// GetRawSymbolHistory returns daily historical closing prices without triggering an extra GetSymbolInfo call when knownSymbol is supplied.
+func (c *Client) GetRawSymbolHistory(ctx context.Context, insCode, knownSymbol string, limit int) (*SymbolHistoryOutput, error) {
+	return c.getSymbolHistoryInternal(ctx, insCode, knownSymbol, limit)
+}
+
+func (c *Client) getSymbolHistoryInternal(ctx context.Context, symbolOrInsCode, knownSymbol string, limit int) (*SymbolHistoryOutput, error) {
 	insCode, err := c.ResolveInsCode(ctx, symbolOrInsCode)
 	if err != nil {
 		return nil, err
@@ -905,9 +1028,12 @@ func (c *Client) GetSymbolHistory(ctx context.Context, symbolOrInsCode string, l
 		})
 	}
 
-	symbolName := symbolOrInsCode
-	if info, err := c.GetSymbolInfo(ctx, insCode); err == nil && info.Identity.Symbol != "" {
-		symbolName = info.Identity.Symbol
+	symbolName := strings.TrimSpace(knownSymbol)
+	if symbolName == "" {
+		symbolName = symbolOrInsCode
+		if info, err := c.GetSymbolInfo(ctx, insCode); err == nil && info.Identity.Symbol != "" {
+			symbolName = info.Identity.Symbol
+		}
 	}
 
 	out := SymbolHistoryOutput{
@@ -931,4 +1057,444 @@ func (c *Client) GetSymbolHistory(ctx context.Context, symbolOrInsCode string, l
 
 	c.historyCache.Set(cacheKey, out, c.opts.HistoryTTL)
 	return &out, nil
+}
+
+// GetSectorMap fetches TSETMC StaticData and returns a normalized sectorCode -> Persian sector name map.
+func (c *Client) GetSectorMap(ctx context.Context) (map[string]string, error) {
+	if cached, _, found := c.sectorMapCache.Get("sectors"); found {
+		return cached, nil
+	}
+
+	body, err := c.doRequest(ctx, "/api/StaticData/GetStaticData")
+	if err != nil {
+		return nil, err
+	}
+
+	var raw RawStaticDataResponse
+	if err := json.Unmarshal(body, &raw); err != nil {
+		return nil, fmt.Errorf("failed to parse static data JSON: %w", err)
+	}
+
+	sectors := make(map[string]string, 96)
+	for _, item := range raw.StaticData {
+		if item.Type != "IndustrialGroup" {
+			continue
+		}
+		name := normalizer.NormalizePersian(strings.TrimSpace(item.Name))
+		if name == "" {
+			continue
+		}
+		codeStr := strconv.Itoa(item.Code)
+		sectors[codeStr] = name
+		if item.Code > 0 && item.Code < 10 {
+			sectors[fmt.Sprintf("%02d", item.Code)] = name
+		}
+	}
+
+	c.sectorMapCache.Set("sectors", sectors, c.opts.StaticDataTTL)
+	return sectors, nil
+}
+
+// GetMarketWatch fetches the full TSETMC market snapshot (MarketWatchPlus primary for full order book depth, GetMarketWatch JSON fallback).
+func (c *Client) GetMarketWatch(ctx context.Context) (*MarketWatchOutput, error) {
+	if cached, age, found := c.marketWatchCache.Get("all"); found {
+		cached.Meta.IsCached = true
+		cached.Meta.CacheAgeSec = age
+		return &cached, nil
+	}
+
+	sectors, _ := c.GetSectorMap(ctx)
+
+	var out *MarketWatchOutput
+	if body, err := c.doOldRequest(ctx, "/tsev2/data/MarketWatchPlus.aspx"); err == nil && len(body) > 0 {
+		if parsed, parseErr := parseMarketWatchPlusCSV(string(body), sectors); parseErr == nil && len(parsed.Items) > 0 {
+			out = parsed
+		}
+	}
+
+	if out == nil {
+		body, err := c.doRequest(ctx, "/api/ClosingPrice/GetMarketWatch")
+		if err != nil {
+			return nil, err
+		}
+		var raw RawMarketWatchResponse
+		if err := json.Unmarshal(body, &raw); err != nil {
+			return nil, fmt.Errorf("failed to parse market watch JSON: %w", err)
+		}
+		out = convertRawMarketWatch(raw.MarketWatch, sectors)
+	}
+
+	for _, item := range out.Items {
+		if item.Symbol != "" && item.InsCode != "" {
+			c.insCodeMap.Set(item.Symbol, item.InsCode, c.opts.SearchTTL)
+		}
+	}
+
+	c.marketWatchCache.Set("all", *out, c.opts.MarketWatchTTL)
+	return out, nil
+}
+
+// GetClientTypeAll fetches individual/institutional trading flow across all instruments.
+func (c *Client) GetClientTypeAll(ctx context.Context) (map[string]ClientTypeAllItem, error) {
+	if cached, _, found := c.clientTypeAllCache.Get("all"); found {
+		return cached, nil
+	}
+
+	var result map[string]ClientTypeAllItem
+	if body, err := c.doRequest(ctx, "/api/ClientType/GetClientTypeAll"); err == nil && len(body) > 0 {
+		var raw RawClientTypeAllResponse
+		if jsonErr := json.Unmarshal(body, &raw); jsonErr == nil && len(raw.ClientTypeAllDto) > 0 {
+			result = make(map[string]ClientTypeAllItem, len(raw.ClientTypeAllDto))
+			for _, item := range raw.ClientTypeAllDto {
+				if item.InsCode == "" {
+					continue
+				}
+				result[item.InsCode] = ClientTypeAllItem{
+					InsCode:     item.InsCode,
+					BuyCountI:   item.BuyCountI,
+					BuyCountN:   item.BuyCountN,
+					BuyIVolume:  int64(item.BuyIVolume),
+					BuyNVolume:  int64(item.BuyNVolume),
+					SellCountI:  item.SellCountI,
+					SellCountN:  item.SellCountN,
+					SellIVolume: int64(item.SellIVolume),
+					SellNVolume: int64(item.SellNVolume),
+				}
+			}
+		}
+	}
+
+	if len(result) == 0 {
+		body, err := c.doOldRequest(ctx, "/tsev2/data/ClientTypeAll.aspx")
+		if err != nil {
+			return nil, err
+		}
+		result = parseClientTypeAllCSV(string(body))
+	}
+
+	if len(result) > 0 {
+		c.clientTypeAllCache.Set("all", result, c.opts.MarketWatchTTL)
+	}
+	return result, nil
+}
+
+func parseMarketWatchPlusCSV(payload string, sectors map[string]string) (*MarketWatchOutput, error) {
+	parts := strings.Split(payload, "@")
+	if len(parts) < 4 {
+		return nil, fmt.Errorf("unexpected MarketWatchPlus payload structure (%d sections)", len(parts))
+	}
+
+	// Parse order book levels from section 3: insCode,level,askCount,bidCount,bidPrice,askPrice,bidVol,askVol
+	bidsByCode := make(map[string][]OrderBookLevel)
+	asksByCode := make(map[string][]OrderBookLevel)
+	for _, row := range strings.Split(parts[3], ";") {
+		if row == "" {
+			continue
+		}
+		cols := strings.Split(row, ",")
+		if len(cols) < 8 {
+			continue
+		}
+		insCode := strings.TrimSpace(cols[0])
+		level := parseIntCol(cols[1])
+		askCount := parseIntCol(cols[2])
+		bidCount := parseIntCol(cols[3])
+		bidPrice := parseFloatCol(cols[4])
+		askPrice := parseFloatCol(cols[5])
+		bidVol := parseIntCol(cols[6])
+		askVol := parseIntCol(cols[7])
+
+		if bidPrice > 0 || bidVol > 0 {
+			bidsByCode[insCode] = append(bidsByCode[insCode], OrderBookLevel{
+				Level:      int(level),
+				OrderCount: bidCount,
+				Volume:     bidVol,
+				Price:      bidPrice,
+			})
+		}
+		if askPrice > 0 || askVol > 0 {
+			asksByCode[insCode] = append(asksByCode[insCode], OrderBookLevel{
+				Level:      int(level),
+				OrderCount: askCount,
+				Volume:     askVol,
+				Price:      askPrice,
+			})
+		}
+	}
+
+	rawRows := strings.Split(parts[2], ";")
+	items := make([]MarketWatchItem, 0, len(rawRows))
+	for _, row := range rawRows {
+		if row == "" {
+			continue
+		}
+		cols := strings.Split(row, ",")
+		if len(cols) < 26 {
+			continue
+		}
+
+		insCode := strings.TrimSpace(cols[0])
+		flow := int(parseIntCol(cols[17]))
+		secCode := strings.TrimSpace(cols[18])
+		boardCode := strings.TrimSpace(cols[25])
+		lastPrice := parseFloatCol(cols[7])
+		eps := parseFloatCol(cols[14])
+		pe := 0.0
+		if eps != 0 && lastPrice > 0 {
+			pe = lastPrice / eps
+		}
+
+		bids := bidsByCode[insCode]
+		asks := asksByCode[insCode]
+		sortOrderBookLevels(bids)
+		sortOrderBookLevels(asks)
+
+		items = append(items, MarketWatchItem{
+			InsCode:           insCode,
+			ISIN:              strings.TrimSpace(cols[1]),
+			Symbol:            normalizer.NormalizePersian(cols[2]),
+			CompanyName:       normalizer.NormalizePersian(cols[3]),
+			HEven:             int(parseIntCol(cols[4])),
+			FirstPrice:        parseFloatCol(cols[5]),
+			ClosePrice:        parseFloatCol(cols[6]),
+			LastPrice:         lastPrice,
+			TradesCount:       parseIntCol(cols[8]),
+			Volume:            parseIntCol(cols[9]),
+			Value:             parseFloatCol(cols[10]),
+			MinPrice:          parseFloatCol(cols[11]),
+			MaxPrice:          parseFloatCol(cols[12]),
+			YesterdayPrice:    parseFloatCol(cols[13]),
+			EPS:               eps,
+			PE:                pe,
+			BaseVolume:        parseIntCol(cols[15]),
+			Flow:              flow,
+			SectorCode:        secCode,
+			SectorName:        lookupSectorName(sectors, secCode),
+			PermittedMaxPrice: parseFloatCol(cols[19]),
+			PermittedMinPrice: parseFloatCol(cols[20]),
+			TotalShares:       parseFloatCol(cols[21]),
+			YVal:              strings.TrimSpace(cols[22]),
+			NAV:               parseFloatCol(cols[23]),
+			MarketBoardCode:   boardCode,
+			MarketFlow:        resolveMarketFlowTitle(flow),
+			MarketBoard:       resolveMarketBoardTitle(flow, boardCode),
+			Bids:              bids,
+			Asks:              asks,
+		})
+	}
+
+	return &MarketWatchOutput{
+		Items: items,
+		Meta: MetaInfo{
+			Source:     "old.tsetmc.com/tsev2/data/MarketWatchPlus.aspx",
+			FetchedAt:  time.Now().UTC().Format(time.RFC3339),
+			PriceUnit:  "IRR",
+			VolumeUnit: "SHARES",
+			ValueUnit:  "IRR",
+		},
+	}, nil
+}
+
+func convertRawMarketWatch(raw []RawMarketWatchItem, sectors map[string]string) *MarketWatchOutput {
+	items := make([]MarketWatchItem, 0, len(raw))
+	for _, r := range raw {
+		secCode := strings.TrimSpace(r.CSV)
+		boardCode := strings.TrimSpace(r.CGrValCot)
+		pe := parseAnyFloat(r.PE)
+		if pe == 0 && r.EPS != 0 && r.PDV > 0 {
+			pe = r.PDV / r.EPS
+		}
+
+		bids := make([]OrderBookLevel, 0, len(r.BLDs))
+		asks := make([]OrderBookLevel, 0, len(r.BLDs))
+		for _, ob := range r.BLDs {
+			if ob.N <= 0 {
+				continue
+			}
+			if ob.PMD > 0 || ob.QMD > 0 {
+				bids = append(bids, OrderBookLevel{Level: ob.N, OrderCount: ob.ZMD, Volume: ob.QMD, Price: ob.PMD})
+			}
+			if ob.PMO > 0 || ob.QMO > 0 {
+				asks = append(asks, OrderBookLevel{Level: ob.N, OrderCount: ob.ZMO, Volume: ob.QMO, Price: ob.PMO})
+			}
+		}
+		if len(bids) == 0 && r.PMD > 0 {
+			bids = append(bids, OrderBookLevel{Level: 1, Price: r.PMD})
+		}
+		if len(asks) == 0 && r.PMO > 0 {
+			asks = append(asks, OrderBookLevel{Level: 1, Price: r.PMO})
+		}
+		sortOrderBookLevels(bids)
+		sortOrderBookLevels(asks)
+
+		items = append(items, MarketWatchItem{
+			InsCode:           strings.TrimSpace(r.InsCode),
+			ISIN:              strings.TrimSpace(r.InsID),
+			Symbol:            normalizer.NormalizePersian(r.LVA),
+			CompanyName:       normalizer.NormalizePersian(r.LVC),
+			HEven:             r.HEven,
+			FirstPrice:        r.PF,
+			ClosePrice:        r.PCL,
+			LastPrice:         r.PDV,
+			TradesCount:       int64(r.ZTT),
+			Volume:            int64(r.QTJ),
+			Value:             r.QTC,
+			MinPrice:          r.PMN,
+			MaxPrice:          r.PMX,
+			YesterdayPrice:    r.PY,
+			EPS:               r.EPS,
+			PE:                pe,
+			BaseVolume:        int64(r.BV),
+			Flow:              r.Flow,
+			SectorCode:        secCode,
+			SectorName:        lookupSectorName(sectors, secCode),
+			PermittedMaxPrice: r.PMax,
+			PermittedMinPrice: r.PMin,
+			TotalShares:       r.ZTD,
+			YVal:              strconv.Itoa(r.YVal),
+			MarketBoardCode:   boardCode,
+			MarketFlow:        resolveMarketFlowTitle(r.Flow),
+			MarketBoard:       resolveMarketBoardTitle(r.Flow, boardCode),
+			Bids:              bids,
+			Asks:              asks,
+		})
+	}
+
+	return &MarketWatchOutput{
+		Items: items,
+		Meta: MetaInfo{
+			Source:     "cdn.tsetmc.com/api/ClosingPrice/GetMarketWatch",
+			FetchedAt:  time.Now().UTC().Format(time.RFC3339),
+			PriceUnit:  "IRR",
+			VolumeUnit: "SHARES",
+			ValueUnit:  "IRR",
+		},
+	}
+}
+
+func parseClientTypeAllCSV(payload string) map[string]ClientTypeAllItem {
+	rows := strings.Split(payload, ";")
+	out := make(map[string]ClientTypeAllItem, len(rows))
+	for _, row := range rows {
+		if row == "" {
+			continue
+		}
+		cols := strings.Split(row, ",")
+		if len(cols) < 9 {
+			continue
+		}
+		insCode := strings.TrimSpace(cols[0])
+		if insCode == "" {
+			continue
+		}
+		out[insCode] = ClientTypeAllItem{
+			InsCode:     insCode,
+			BuyCountI:   parseIntCol(cols[1]),
+			BuyCountN:   parseIntCol(cols[2]),
+			BuyIVolume:  parseIntCol(cols[3]),
+			BuyNVolume:  parseIntCol(cols[4]),
+			SellCountI:  parseIntCol(cols[5]),
+			SellCountN:  parseIntCol(cols[6]),
+			SellIVolume: parseIntCol(cols[7]),
+			SellNVolume: parseIntCol(cols[8]),
+		}
+	}
+	return out
+}
+
+func sortOrderBookLevels(levels []OrderBookLevel) {
+	if len(levels) > 1 {
+		sort.Slice(levels, func(i, j int) bool {
+			return levels[i].Level < levels[j].Level
+		})
+	}
+}
+
+func parseIntCol(s string) int64 {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return 0
+	}
+	if v, err := strconv.ParseInt(t, 10, 64); err == nil {
+		return v
+	}
+	if f, err := strconv.ParseFloat(t, 64); err == nil {
+		return int64(f)
+	}
+	return 0
+}
+
+func parseFloatCol(s string) float64 {
+	t := strings.TrimSpace(s)
+	if t == "" {
+		return 0
+	}
+	v, err := strconv.ParseFloat(t, 64)
+	if err != nil {
+		return 0
+	}
+	return v
+}
+
+func parseAnyFloat(v any) float64 {
+	switch val := v.(type) {
+	case float64:
+		return val
+	case string:
+		return parseFloatCol(val)
+	default:
+		return 0
+	}
+}
+
+func lookupSectorName(sectors map[string]string, code string) string {
+	if len(sectors) == 0 || code == "" {
+		return ""
+	}
+	if name, ok := sectors[code]; ok {
+		return name
+	}
+	trimmed := strings.TrimLeft(code, "0")
+	if trimmed != "" {
+		if name, ok := sectors[trimmed]; ok {
+			return name
+		}
+	}
+	return ""
+}
+
+func resolveMarketFlowTitle(flow int) string {
+	switch flow {
+	case 1:
+		return "بازار بورس"
+	case 2:
+		return "بازار فرابورس"
+	case 4:
+		return "بازار پایه فرابورس"
+	default:
+		return "سایر"
+	}
+}
+
+func resolveMarketBoardTitle(flow int, boardCode string) string {
+	switch boardCode {
+	case "N1":
+		return "تابلوی اصلی بورس"
+	case "N2", "91", "1N":
+		return "بازار دوم بورس"
+	case "Z1":
+		return "بازار اول فرابورس"
+	case "1Z", "71", "19", "D1", "K2", "2Z":
+		return "بازار دوم فرابورس"
+	case "V1", "W1":
+		return "بازار نوآفرین فرابورس"
+	case "P1":
+		return "پایه زرد فرابورس"
+	case "C1", "P2":
+		return "پایه نارنجی فرابورس"
+	case "L1":
+		return "پایه قرمز فرابورس"
+	default:
+		return resolveMarketFlowTitle(flow)
+	}
 }

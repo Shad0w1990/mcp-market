@@ -141,3 +141,82 @@ type RawDailyHistoryResponse struct {
 	ClosingPriceDailyList []RawDailyHistoryItem `json:"closingPriceDailyList"`
 	ClosingPriceDaily     []RawDailyHistoryItem `json:"closingPriceDaily"`
 }
+
+// RawStaticDataItem represents an entry in StaticData/GetStaticData JSON.
+type RawStaticDataItem struct {
+	ID          int    `json:"id"`
+	Code        int    `json:"code"`
+	Type        string `json:"type"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+}
+
+// RawStaticDataResponse represents StaticData/GetStaticData JSON.
+type RawStaticDataResponse struct {
+	StaticData []RawStaticDataItem `json:"staticData"`
+}
+
+// RawMarketWatchOrderBookItem represents an embedded orderbook row in ClosingPrice/GetMarketWatch JSON.
+type RawMarketWatchOrderBookItem struct {
+	N   int     `json:"n"`
+	QMD int64   `json:"qmd"`
+	ZMD int64   `json:"zmd"`
+	PMD float64 `json:"pmd"`
+	PMO float64 `json:"pmo"`
+	ZMO int64   `json:"zmo"`
+	QMO int64   `json:"qmo"`
+}
+
+// RawMarketWatchItem represents one instrument row in ClosingPrice/GetMarketWatch JSON.
+type RawMarketWatchItem struct {
+	InsCode   string                        `json:"insCode"`
+	InsID     string                        `json:"insID"`
+	LVA       string                        `json:"lva"`
+	LVC       string                        `json:"lvc"`
+	EPS       float64                       `json:"eps"`
+	PE        any                           `json:"pe"`
+	PMD       float64                       `json:"pmd"`
+	PMO       float64                       `json:"pmo"`
+	QTJ       float64                       `json:"qtj"`
+	PDV       float64                       `json:"pdv"`
+	ZTT       float64                       `json:"ztt"`
+	QTC       float64                       `json:"qtc"`
+	BV        float64                       `json:"bv"`
+	PMN       float64                       `json:"pmn"`
+	PMX       float64                       `json:"pmx"`
+	PY        float64                       `json:"py"`
+	PF        float64                       `json:"pf"`
+	PCL       float64                       `json:"pcl"`
+	YVal      int                           `json:"yVal"`
+	Flow      int                           `json:"flow"`
+	CGrValCot string                        `json:"cGrValCot"`
+	CSV       string                        `json:"csv"`
+	PMax      float64                       `json:"pMax"`
+	PMin      float64                       `json:"pMin"`
+	ZTD       float64                       `json:"ztd"`
+	HEven     int                           `json:"hEven"`
+	BLDs      []RawMarketWatchOrderBookItem `json:"blDs"`
+}
+
+// RawMarketWatchResponse represents ClosingPrice/GetMarketWatch JSON.
+type RawMarketWatchResponse struct {
+	MarketWatch []RawMarketWatchItem `json:"marketwatch"`
+}
+
+// RawClientTypeAllItem represents one instrument's client type row in GetClientTypeAll JSON.
+type RawClientTypeAllItem struct {
+	InsCode     string  `json:"insCode"`
+	BuyIVolume  float64 `json:"buy_I_Volume"`
+	BuyNVolume  float64 `json:"buy_N_Volume"`
+	BuyCountI   int64   `json:"buy_CountI"`
+	BuyCountN   int64   `json:"buy_CountN"`
+	SellIVolume float64 `json:"sell_I_Volume"`
+	SellNVolume float64 `json:"sell_N_Volume"`
+	SellCountI  int64   `json:"sell_CountI"`
+	SellCountN  int64   `json:"sell_CountN"`
+}
+
+// RawClientTypeAllResponse represents ClientType/GetClientTypeAll JSON.
+type RawClientTypeAllResponse struct {
+	ClientTypeAllDto []RawClientTypeAllItem `json:"clientTypeAllDto"`
+}

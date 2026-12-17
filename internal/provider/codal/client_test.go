@@ -217,6 +217,74 @@ func TestClient_InvalidDateFormat(t *testing.T) {
 	}
 }
 
+func TestDetectCategoryFromTitle_NormalizedPersian(t *testing.T) {
+	c := NewClient(ClientOptions{})
+	// Title after NormalizePersian has spaces instead of ZWNJ (\u200C)
+	got := c.detectCategoryFromTitle("اطلاعات و صورت های مالی میاندوره ای دوره 6 ماهه", "ن-31")
+	if got != "Financial Statements (صورتهای مالی)" {
+		t.Fatalf("expected Financial Statements category for normalized title, got %q", got)
+	}
+}
+
+func TestClient_PaginationAndCacheKeyIsolation_Offline(t *testing.T) {
+	requests := 0
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests++
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"Page":1,"Total":25,"IsAttacker":false,"Letters":[
+			{"Id":1,"Symbol":"فولاد","CompanyName":"فولاد","Title":"گزارش 1","LetterCode":"ن-۳۰","PublishDateTime":"1403/07/28 14:35:10","Url":"/1","TracingNo":101},
+			{"Id":2,"Symbol":"فولاد","CompanyName":"فولاد","Title":"گزارش 2","LetterCode":"ن-۳۱","PublishDateTime":"1403/07/29 14:35:10","Url":"/2","TracingNo":102}
+		]}`))
+	}))
+	defer server.Close()
+
+	client := NewClient(ClientOptions{
+		BaseURL:    server.URL,
+		HTTPClient: server.Client(),
+		Limiter:    ratelimit.NewLimiter(20, 20, 5),
+		CacheTTL:   10 * time.Millisecond,
+	})
+
+	ctx := context.Background()
+	res1, err := client.SearchDisclosures(ctx, SearchDisclosuresParams{
+		Symbol:   "فولاد",
+		PageSize: 10,
+	})
+	if err != nil {
+		t.Fatalf("SearchDisclosures failed: %v", err)
+	}
+	if res1.PageSize != 10 {
+		t.Fatalf("PageSize = %d, want 10", res1.PageSize)
+	}
+	if res1.TotalPages != 3 {
+		t.Fatalf("TotalPages = %d, want 3 for Total=25 and PageSize=10", res1.TotalPages)
+	}
+
+	// Changing PageSize or AuditedOnly must not hit the PageSize=10 cache entry.
+	res2, err := client.SearchDisclosures(ctx, SearchDisclosuresParams{
+		Symbol:      "فولاد",
+		PageSize:    1,
+		AuditedOnly: true,
+	})
+	if err != nil {
+		t.Fatalf("second SearchDisclosures failed: %v", err)
+	}
+	if res2.FromCache {
+		t.Fatalf("expected cache miss when PageSize and AuditedOnly differ")
+	}
+	if res2.Count != 1 || res2.TotalPages != 25 {
+		t.Fatalf("got Count=%d TotalPages=%d, want Count=1 TotalPages=25", res2.Count, res2.TotalPages)
+	}
+	if requests != 2 {
+		t.Fatalf("expected 2 upstream requests, got %d", requests)
+	}
+
+	time.Sleep(20 * time.Millisecond)
+	if purged := client.PurgeExpired(); purged != 2 {
+		t.Fatalf("PurgeExpired = %d, want 2", purged)
+	}
+}
+
 func TestClient_SearchDisclosures_Live(t *testing.T) {
 	if os.Getenv("CODAL_LIVE_TEST") != "1" {
 		t.Skip("skipping live Codal test; set CODAL_LIVE_TEST=1 to enable")

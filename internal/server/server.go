@@ -47,20 +47,27 @@ func NewServer(cfg *config.Config) *Server {
 	if cfg.TSETMCBaseURL != "" {
 		tsetmcOpts.BaseURL = cfg.TSETMCBaseURL
 	}
+	if cfg.OldTSETMCBaseURL != "" {
+		tsetmcOpts.OldBaseURL = cfg.OldTSETMCBaseURL
+	}
 	if cfg.TSETMCRateLimitRPS > 0 {
 		tsetmcOpts.RateLimitRPS = cfg.TSETMCRateLimitRPS
 	}
 	if cfg.RequestTimeout > 0 {
 		tsetmcOpts.RequestTimeout = cfg.RequestTimeout
 	}
+	if cfg.MaxConcurrency > 0 {
+		tsetmcOpts.MaxConcurrent = cfg.MaxConcurrency
+	}
 	tsetmcClient := tsetmc.NewClient(tsetmcOpts)
 
 	// Initialize Codal Provider Client
 	codalOpts := codal.ClientOptions{
-		BaseURL:      cfg.CodalBaseURL,
-		WebBaseURL:   cfg.CodalWebBaseURL,
-		RateLimitRPS: cfg.CodalRateLimitRPS,
-		CacheTTL:     5 * time.Minute,
+		BaseURL:       cfg.CodalBaseURL,
+		WebBaseURL:    cfg.CodalWebBaseURL,
+		RateLimitRPS:  cfg.CodalRateLimitRPS,
+		MaxConcurrent: cfg.MaxConcurrency,
+		CacheTTL:      5 * time.Minute,
 	}
 	codalClient := codal.NewClient(codalOpts)
 
@@ -114,9 +121,30 @@ func (s *Server) GetCodalClient() *codal.Client {
 
 // ServeStdio starts the MCP stdio communication loop using the provided stdin and stdout streams.
 func (s *Server) ServeStdio(ctx context.Context, stdin io.Reader, stdout io.Writer) error {
+	go s.runCacheJanitor(ctx, 5*time.Minute)
+
 	stdioServer := mcpserver.NewStdioServer(s.mcpServer)
 	stdioServer.SetErrorLogger(s.logger)
 
 	s.logger.Printf("Starting MCP stdio server (%s v%s, env=%s)...", s.cfg.ServerName, s.cfg.Version, s.cfg.Environment)
 	return stdioServer.Listen(ctx, stdin, stdout)
+}
+
+func (s *Server) runCacheJanitor(ctx context.Context, interval time.Duration) {
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if s.tsetmcClient != nil {
+				s.tsetmcClient.PurgeExpired()
+			}
+			if s.codalClient != nil {
+				s.codalClient.PurgeExpired()
+			}
+		}
+	}
 }
