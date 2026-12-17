@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"math/rand"
 	"sort"
 	"time"
@@ -78,16 +79,31 @@ func CreatePredictionSnapshot(
 		list = append(list, symScore{symbol: sym, score: sc})
 	}
 
-	// Sort ascending by score for fractional ranking
+	// Sort ascending by score with deterministic tie-breaker on symbol for fractional ranking
 	sort.Slice(list, func(i, j int) bool {
-		return list[i].score < list[j].score
+		if math.Abs(list[i].score-list[j].score) > 1e-12 {
+			return list[i].score < list[j].score
+		}
+		return list[i].symbol < list[j].symbol
 	})
 
 	n := len(list)
 	rankings := make(map[string]float64, n)
-	for idx, item := range list {
-		// Rank 1 to N
-		rankings[item.symbol] = float64(idx + 1)
+	i := 0
+	for i < n {
+		j := i
+		for j+1 < n && math.Abs(list[j+1].score-list[i].score) <= 1e-12 {
+			j++
+		}
+		var sumRank float64
+		for k := i; k <= j; k++ {
+			sumRank += float64(k + 1)
+		}
+		avgRank := sumRank / float64(j-i+1)
+		for k := i; k <= j; k++ {
+			rankings[list[k].symbol] = avgRank
+		}
+		i = j + 1
 	}
 
 	// Identify top decile (highest scores) and bottom decile (lowest scores)

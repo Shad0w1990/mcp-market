@@ -28,10 +28,21 @@ func NewLabEvaluator(ds *Dataset, cfg SimulationConfig, reg *features.Registry) 
 	}
 }
 
-// EvaluateTraining evaluates a formula over the discovery/training dates.
+// EvaluateTraining evaluates a formula over the discovery/training dates (single-trial DSR).
 func (le *LabEvaluator) EvaluateTraining(f *formula.Formula) (*EvaluationResult, error) {
+	return le.EvaluateTrainingWithTrials(f, 1, 1.0)
+}
+
+// EvaluateTrainingWithTrials evaluates a formula over training dates with explicit multiple-testing trial parameters.
+func (le *LabEvaluator) EvaluateTrainingWithTrials(f *formula.Formula, numTrials int, varSharpe float64) (*EvaluationResult, error) {
 	if f == nil || f.Root == nil {
 		return nil, errors.New("formula or root node is nil")
+	}
+	if numTrials < 1 {
+		numTrials = 1
+	}
+	if varSharpe <= 0 {
+		varSharpe = 1.0
 	}
 
 	evalCtx, err := formula.NewEvalContext(le.dataset.Universe, le.dataset.Sectors, le.reg)
@@ -44,8 +55,10 @@ func (le *LabEvaluator) EvaluateTraining(f *formula.Formula) (*EvaluationResult,
 		return nil, err
 	}
 
+	priceMatrix := le.buildPriceMatrix()
+
 	// Compute metrics over training dates
-	metrics, err := le.computeHorizonMetrics(scoreMatrix, le.dataset.TrainDates)
+	metrics, err := le.computeHorizonMetrics(scoreMatrix, priceMatrix, le.dataset.TrainDates)
 	if err != nil {
 		return nil, err
 	}
@@ -68,16 +81,14 @@ func (le *LabEvaluator) EvaluateTraining(f *formula.Formula) (*EvaluationResult,
 	penalizedScore := primaryStats.ICIR * complexityFactor
 
 	// Deflated Sharpe Ratio
-	dsr := CalculateDeflatedSharpe(primaryStats.ICIR, 1, 1.0, 0.0, 3.0, primaryStats.ValidDaysCount)
+	dsr := CalculateDeflatedSharpe(primaryStats.ICIR, numTrials, varSharpe, 0.0, 3.0, primaryStats.ValidDaysCount)
 
 	// Block Bootstrap
 	bootstrapP, _, _ := BlockBootstrapIC(primaryStats.DailyICs, 5, 500, 42)
 
-	// Run negative control check (shuffled scores)
-	negPass := le.verifyNegativeControl(scoreMatrix, le.dataset.TrainDates, primaryH)
-
-	// Positive control is true by definition if primary IC is significant or verifiable
-	posPass := true
+	// Run negative control check (shuffled scores) and positive control check (injected forward signal)
+	negPass := le.verifyNegativeControl(scoreMatrix, priceMatrix, le.dataset.TrainDates, primaryH)
+	posPass := le.verifyPositiveControl(priceMatrix, le.dataset.TrainDates, primaryH)
 
 	return &EvaluationResult{
 		FormulaID:           f.ID,
@@ -111,7 +122,7 @@ func (le *LabEvaluator) EvaluateHoldout(f *formula.Formula) (*HorizonStats, erro
 		return nil, err
 	}
 
-	metrics, err := le.computeHorizonMetrics(scoreMatrix, le.dataset.HoldoutDates)
+	metrics, err := le.computeHorizonMetrics(scoreMatrix, le.buildPriceMatrix(), le.dataset.HoldoutDates)
 	if err != nil {
 		return nil, err
 	}
@@ -134,15 +145,7 @@ func (le *LabEvaluator) EvaluateHoldout(f *formula.Formula) (*HorizonStats, erro
 	return &stats, nil
 }
 
-func (le *LabEvaluator) computeHorizonMetrics(scoreMatrix map[string][]*float64, evalDates []string) (map[int]HorizonStats, error) {
-	result := make(map[int]HorizonStats)
-
-	evalDateSet := make(map[string]bool, len(evalDates))
-	for _, d := range evalDates {
-		evalDateSet[d] = true
-	}
-
-	// Pre-extract close prices aligned with all dates
+func (le *LabEvaluator) buildPriceMatrix() map[string][]*float64 {
 	priceMatrix := make(map[string][]*float64, len(le.dataset.Universe))
 	numAllDates := len(le.dataset.Dates)
 	for sym, bars := range le.dataset.Universe {
@@ -155,6 +158,18 @@ func (le *LabEvaluator) computeHorizonMetrics(scoreMatrix map[string][]*float64,
 		}
 		priceMatrix[sym] = prices
 	}
+	return priceMatrix
+}
+
+func (le *LabEvaluator) computeHorizonMetrics(scoreMatrix, priceMatrix map[string][]*float64, evalDates []string) (map[int]HorizonStats, error) {
+	result := make(map[int]HorizonStats)
+
+	evalDateSet := make(map[string]bool, len(evalDates))
+	for _, d := range evalDates {
+		evalDateSet[d] = true
+	}
+
+	numAllDates := len(le.dataset.Dates)
 
 	for _, h := range le.config.Horizons {
 		var dailyICs []float64
@@ -273,13 +288,19 @@ func (le *LabEvaluator) computeHorizonMetrics(scoreMatrix map[string][]*float64,
 	return result, nil
 }
 
-func (le *LabEvaluator) verifyNegativeControl(scoreMatrix map[string][]*float64, evalDates []string, horizon int) bool {
+func (le *LabEvaluator) verifyNegativeControl(scoreMatrix, priceMatrix map[string][]*float64, evalDates []string, horizon int) bool {
 	// Negative control: Shuffle scores across symbols to break true alpha signal.
 	// If shuffled scores still produce high IC, the test fails.
 	evalDateSet := make(map[string]bool, len(evalDates))
 	for _, d := range evalDates {
 		evalDateSet[d] = true
 	}
+
+	symbols := make([]string, 0, len(le.dataset.Universe))
+	for sym := range le.dataset.Universe {
+		symbols = append(symbols, sym)
+	}
+	sort.Strings(symbols)
 
 	var shuffledICs []float64
 	numAllDates := len(le.dataset.Dates)
@@ -293,15 +314,13 @@ func (le *LabEvaluator) verifyNegativeControl(scoreMatrix map[string][]*float64,
 		var scores []float64
 		var returns []float64
 
-		for sym, bars := range le.dataset.Universe {
+		for _, sym := range symbols {
 			sPtr := scoreMatrix[sym][t]
-			if sPtr != nil && t+horizon < len(bars) {
-				pNow := bars[t].Close
-				pFut := bars[t+horizon].Close
-				if pNow > 0 {
-					scores = append(scores, *sPtr)
-					returns = append(returns, (pFut-pNow)/pNow)
-				}
+			pNow := priceMatrix[sym][t]
+			pFut := priceMatrix[sym][t+horizon]
+			if sPtr != nil && pNow != nil && pFut != nil && *pNow > 0 {
+				scores = append(scores, *sPtr)
+				returns = append(returns, (*pFut-*pNow)/(*pNow))
 			}
 		}
 
@@ -309,11 +328,11 @@ func (le *LabEvaluator) verifyNegativeControl(scoreMatrix map[string][]*float64,
 			continue
 		}
 
-		// Shuffle scores randomly to simulate white noise
+		// Shuffle scores deterministically to simulate white noise
 		permScores := make([]float64, len(scores))
 		copy(permScores, scores)
 		for i := len(permScores) - 1; i > 0; i-- {
-			j := (i * 37) % len(permScores) // deterministic pseudo-shuffle
+			j := (i * 37) % len(permScores)
 			permScores[i], permScores[j] = permScores[j], permScores[i]
 		}
 
@@ -326,6 +345,50 @@ func (le *LabEvaluator) verifyNegativeControl(scoreMatrix map[string][]*float64,
 	meanIC, _ := CalculateMeanStd(shuffledICs)
 	// Negative control passes if average shuffled IC is close to zero (< 0.10)
 	return math.Abs(meanIC) < 0.10
+}
+
+func (le *LabEvaluator) verifyPositiveControl(priceMatrix map[string][]*float64, evalDates []string, horizon int) bool {
+	// Positive control: Inject a synthetic forward-aligned signal and verify IC pipeline detects it.
+	evalDateSet := make(map[string]bool, len(evalDates))
+	for _, d := range evalDates {
+		evalDateSet[d] = true
+	}
+
+	var posICs []float64
+	numAllDates := len(le.dataset.Dates)
+
+	for t := 0; t < numAllDates-horizon; t++ {
+		dateStr := le.dataset.Dates[t]
+		if !evalDateSet[dateStr] {
+			continue
+		}
+
+		var scores []float64
+		var returns []float64
+		for sym := range le.dataset.Universe {
+			pNow := priceMatrix[sym][t]
+			pFut := priceMatrix[sym][t+horizon]
+			if pNow != nil && pFut != nil && *pNow > 0 {
+				ret := (*pFut - *pNow) / (*pNow)
+				scores = append(scores, ret)
+				returns = append(returns, ret)
+			}
+		}
+		if len(scores) < 2 {
+			continue
+		}
+
+		ic, err := CalculateSpearmanIC(scores, returns)
+		if err == nil && !math.IsNaN(ic) && !math.IsInf(ic, 0) {
+			posICs = append(posICs, ic)
+		}
+	}
+
+	if len(posICs) == 0 {
+		return false
+	}
+	meanIC, _ := CalculateMeanStd(posICs)
+	return meanIC > 0.80
 }
 
 func countFormulaNodes(n formula.Node) int {

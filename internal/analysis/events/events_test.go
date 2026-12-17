@@ -61,3 +61,38 @@ func TestEngine_SampleWarning(t *testing.T) {
 		t.Errorf("expected sample warning for event studies with small sample sizes")
 	}
 }
+
+func TestEngine_EmptyCategoryNotFabricatedAndAddEvents(t *testing.T) {
+	eng := NewEngine()
+	ctx := context.Background()
+
+	report := eng.GenerateReport(ctx)
+	for _, s := range report.Studies {
+		if s.Category == CatCommodityShock {
+			if s.EventCount != 0 || s.MeanCAR != 0 {
+				t.Fatalf("expected empty CatCommodityShock to have 0 count and 0 meanCAR, got count=%d meanCAR=%v", s.EventCount, s.MeanCAR)
+			}
+		}
+	}
+
+	eng.AddEvents([]HistoricalEvent{
+		{
+			ID:                          "live-comm-1",
+			Title:                       "رشد نرخ پایه مس کاتد",
+			Category:                    CatCommodityShock,
+			CumulativeAbnormalReturnPct: 3.4,
+			SampleCount:                 1,
+		},
+	})
+	// Duplicate ID should be ignored.
+	eng.AddEvents([]HistoricalEvent{{ID: "live-comm-1", Category: CatCommodityShock, CumulativeAbnormalReturnPct: 99}})
+
+	report2 := eng.GenerateReport(ctx)
+	for _, s := range report2.Studies {
+		if s.Category == CatCommodityShock {
+			if s.EventCount != 1 || s.MeanCAR != 3.4 {
+				t.Fatalf("expected CatCommodityShock count=1 meanCAR=3.4 after AddEvents, got count=%d meanCAR=%v", s.EventCount, s.MeanCAR)
+			}
+		}
+	}
+}

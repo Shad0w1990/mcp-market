@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"mcp-market/internal/analysis/features"
 	"mcp-market/internal/analysis/formulalab"
@@ -233,6 +234,30 @@ func TestVerifyFactualAlignment(t *testing.T) {
 	}
 	if mismatchesBad[0].Number != 99.8 {
 		t.Errorf("expected mismatch on 99.8, got %v", mismatchesBad[0].Number)
+	}
+}
+
+func TestVerifyFactualAlignment_PersianUTF8Snippet(t *testing.T) {
+	allowedNumbers := []float64{5120.0}
+	text := "ارزش معاملات برابر ۱۲۳۴۵۶۷۸۹۰ ریال و قیمت پایانی ۵۱۲۰ است اما بازده انتظاری ۹۹.۷٪ اعلام شده است."
+	mismatches := llm.VerifyFactualAlignment(text, allowedNumbers, 0.02)
+	if len(mismatches) == 0 {
+		t.Fatalf("expected mismatch for unverified numbers")
+	}
+	found997 := false
+	for _, m := range mismatches {
+		if !utf8.ValidString(m.Context) {
+			t.Errorf("context snippet is invalid UTF-8: %q", m.Context)
+		}
+		if m.Number == 99.7 {
+			found997 = true
+			if !strings.Contains(m.Context, "۹۹.۷") {
+				t.Errorf("expected context snippet around ۹۹.۷, got %q", m.Context)
+			}
+		}
+	}
+	if !found997 {
+		t.Errorf("expected mismatch on 99.7, got %+v", mismatches)
 	}
 }
 

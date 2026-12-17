@@ -2,6 +2,7 @@ package backtest
 
 import (
 	"math"
+	"sort"
 )
 
 // SMACrossoverStrategy generates signals on moving average crosses.
@@ -27,7 +28,8 @@ func (s *SMACrossoverStrategy) GenerateSignals(
 
 	var signals []Signal
 
-	for sym, barList := range history {
+	for _, sym := range sortedHistorySymbols(history) {
+		barList := history[sym]
 		if len(barList) < slowPeriod+1 {
 			continue
 		}
@@ -89,7 +91,8 @@ func (s *RSIReversalStrategy) GenerateSignals(
 
 	var signals []Signal
 
-	for sym, barList := range history {
+	for _, sym := range sortedHistorySymbols(history) {
+		barList := history[sym]
 		if len(barList) < period+2 {
 			continue
 		}
@@ -142,7 +145,8 @@ func (s *BuyerPowerMomentumStrategy) GenerateSignals(
 
 	var signals []Signal
 
-	for sym, barList := range history {
+	for _, sym := range sortedHistorySymbols(history) {
+		barList := history[sym]
 		if len(barList) < 5 {
 			continue
 		}
@@ -191,6 +195,15 @@ func (s *BuyerPowerMomentumStrategy) GenerateSignals(
 }
 
 // Helper calculation functions
+func sortedHistorySymbols(history map[string][]DailyBar) []string {
+	syms := make([]string, 0, len(history))
+	for sym := range history {
+		syms = append(syms, sym)
+	}
+	sort.Strings(syms)
+	return syms
+}
+
 func calculateSMA(bars []DailyBar) float64 {
 	if len(bars) == 0 {
 		return 0

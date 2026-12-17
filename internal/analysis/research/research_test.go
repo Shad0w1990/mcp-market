@@ -133,4 +133,9 @@ func TestWalkForwardRunner(t *testing.T) {
 	if len(baselines) < 3 {
 		t.Errorf("expected at least 3 baseline comparisons, got %d", len(baselines))
 	}
+	for _, b := range baselines {
+		if b.IsEstimated {
+			t.Errorf("expected real computed baseline for %s, got IsEstimated=true", b.ID)
+		}
+	}
 }

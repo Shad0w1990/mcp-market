@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 )
 
 // Signal represents a trading decision generated at day t for execution at day t+1.
@@ -54,16 +55,51 @@ func (e *BacktestEngine) Run(
 	}
 
 	feeModel := req.FeeModel
+	if feeModel == (FeeModel{}) {
+		feeModel = e.feeModel
+	}
 	if feeModel.BuyFeeRate <= 0 && feeModel.SellFeeRate <= 0 {
 		feeModel = DefaultFeeModel()
 	}
 
-	// 1. Gather all unique dates and sort ascending
-	dateSet := make(map[string]bool)
-	barsBySymbolDate := make(map[string]map[string]DailyBar)
+	// Filter universe by req.Symbols when explicitly specified
+	activeBars := bars
+	if len(req.Symbols) > 0 {
+		allowed := make(map[string]bool, len(req.Symbols))
+		for _, s := range req.Symbols {
+			if trimmed := strings.TrimSpace(s); trimmed != "" {
+				allowed[trimmed] = true
+			}
+		}
+		if len(allowed) > 0 {
+			filtered := make(map[string][]DailyBar, len(allowed))
+			for sym, barList := range bars {
+				if allowed[sym] {
+					filtered[sym] = barList
+				}
+			}
+			if len(filtered) == 0 {
+				return nil, fmt.Errorf("none of requested symbols %v found in universe", req.Symbols)
+			}
+			activeBars = filtered
+		}
+	}
 
-	for sym, barList := range bars {
-		barsBySymbolDate[sym] = make(map[string]DailyBar)
+	// 1. Gather all unique dates and ensure each symbol's bar list is sorted ascending by date (chronological order)
+	dateSet := make(map[string]bool)
+	barsBySymbolDate := make(map[string]map[string]DailyBar, len(activeBars))
+
+	for sym, barList := range activeBars {
+		sorted := make([]DailyBar, len(barList))
+		copy(sorted, barList)
+		sort.Slice(sorted, func(i, j int) bool {
+			return sorted[i].Date < sorted[j].Date
+		})
+		activeBars[sym] = sorted
+	}
+
+	for sym, barList := range activeBars {
+		barsBySymbolDate[sym] = make(map[string]DailyBar, len(barList))
 		for _, b := range barList {
 			dateSet[b.Date] = true
 			barsBySymbolDate[sym][b.Date] = b
@@ -93,6 +129,9 @@ func (e *BacktestEngine) Run(
 	}
 
 	if len(evalDates) < 2 {
+		if req.StartDate != "" || req.EndDate != "" {
+			return nil, fmt.Errorf("insufficient trading dates in requested range [%s..%s] (minimum 2 required, got %d)", req.StartDate, req.EndDate, len(evalDates))
+		}
 		evalDates = allDates
 	}
 
@@ -109,14 +148,14 @@ func (e *BacktestEngine) Run(
 	initialActiveSymbols := 0
 	firstDate := evalDates[0]
 
-	for sym := range bars {
+	for sym := range activeBars {
 		if b, ok := barsBySymbolDate[sym][firstDate]; ok && b.Close > 0 {
 			initialActiveSymbols++
 		}
 	}
 	if initialActiveSymbols > 0 {
 		capitalPerSymbol := benchmarkInitialCapital / float64(initialActiveSymbols)
-		for sym := range bars {
+		for sym := range activeBars {
 			if b, ok := barsBySymbolDate[sym][firstDate]; ok && b.Close > 0 {
 				shares := int64(capitalPerSymbol / b.Close)
 				if shares > 0 {
@@ -128,6 +167,8 @@ func (e *BacktestEngine) Run(
 
 	var pendingSignals []Signal
 	tradeCounter := 0
+	peakEquity := req.InitialCapital
+	barCursor := make(map[string]int, len(activeBars))
 
 	// 3. Day-by-Day Point-in-Time Simulation
 	for dayIdx, currentDate := range evalDates {
@@ -200,6 +241,7 @@ func (e *BacktestEngine) Run(
 							Sector:            bar.Sector,
 							Shares:            sharesToBuy,
 							AverageEntryPrice: effectivePrice,
+							EntryFee:          fee,
 							CurrentPrice:      effectivePrice,
 							MarketValue:       grossAmt,
 							EntryDate:         currentDate,
@@ -245,7 +287,7 @@ func (e *BacktestEngine) Run(
 					cash += netProceeds
 					totalFeesPaid += fee
 
-					costBasis := float64(pos.Shares) * pos.AverageEntryPrice
+					costBasis := float64(pos.Shares)*pos.AverageEntryPrice + pos.EntryFee
 					realizedPnL := netProceeds - costBasis
 					realizedPnLPct := 0.0
 					if costBasis > 0 {
@@ -321,30 +363,38 @@ func (e *BacktestEngine) Run(
 			}
 		}
 
+		if totalEquity > peakEquity {
+			peakEquity = totalEquity
+		}
+		drawdownPct := 0.0
+		if peakEquity > 0 && totalEquity < peakEquity {
+			drawdownPct = ((peakEquity - totalEquity) / peakEquity) * 100.0
+		}
+
 		equityCurve = append(equityCurve, DailyEquity{
 			Date:                 currentDate,
 			Cash:                 cash,
 			HoldingsValue:        holdingsVal,
 			TotalEquity:          totalEquity,
 			DailyReturnPct:       dailyRet,
+			DrawdownPct:          drawdownPct,
 			BenchmarkValue:       bmVal,
 			BenchmarkDailyReturn: bmDailyRet,
 			ActivePositionsCount: len(positions),
 		})
 
 		// C. Generate Signals on Day t Close (WITHOUT FUTURE LEAKAGE)
-		// Only up to current day data is passed to Strategy
+		// Only up to current day data is passed to Strategy using bounded zero-copy sub-slices.
 		if dayIdx < len(evalDates)-1 {
-			historyUpToCurrent := make(map[string][]DailyBar, len(bars))
-			for sym, barList := range bars {
-				var sliced []DailyBar
-				for _, b := range barList {
-					if b.Date <= currentDate {
-						sliced = append(sliced, b)
-					}
+			historyUpToCurrent := make(map[string][]DailyBar, len(activeBars))
+			for sym, barList := range activeBars {
+				cur := barCursor[sym]
+				for cur < len(barList) && barList[cur].Date <= currentDate {
+					cur++
 				}
-				if len(sliced) > 0 {
-					historyUpToCurrent[sym] = sliced
+				barCursor[sym] = cur
+				if cur > 0 {
+					historyUpToCurrent[sym] = barList[:cur:cur]
 				}
 			}
 
@@ -363,6 +413,19 @@ func (e *BacktestEngine) Run(
 	// 5. Sector and Liquidity Tier Breakdowns
 	sectorBreakdown := ComputeSectorBreakdown(executedTrades)
 	liquidityBreakdown := ComputeLiquidityBreakdown(executedTrades, barsBySymbolDate)
+
+	if executedTrades == nil {
+		executedTrades = []TradeExecution{}
+	}
+	if equityCurve == nil {
+		equityCurve = []DailyEquity{}
+	}
+	if sectorBreakdown == nil {
+		sectorBreakdown = []SectorPerformance{}
+	}
+	if liquidityBreakdown == nil {
+		liquidityBreakdown = []LiquidityDecilePerformance{}
+	}
 
 	return &BacktestResult{
 		StrategyID:          strat.ID(),

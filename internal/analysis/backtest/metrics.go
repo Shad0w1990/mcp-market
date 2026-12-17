@@ -46,7 +46,8 @@ func CalculatePerformanceMetrics(
 		}
 	}
 
-	// Daily returns statistics
+	// Daily returns statistics (20% annual risk-free rate in Iran, daily rf = 0.20 / 240)
+	dailyRf := 0.20 / TradingDaysPerYear
 	var sumR, sumSqR, sumDownsideSq float64
 	var returns []float64
 	var bmReturns []float64
@@ -59,8 +60,8 @@ func CalculatePerformanceMetrics(
 
 		sumR += r
 		sumSqR += r * r
-		if r < 0 {
-			sumDownsideSq += r * r
+		if diff := r - dailyRf; diff < 0 {
+			sumDownsideSq += diff * diff
 		}
 	}
 
@@ -73,21 +74,20 @@ func CalculatePerformanceMetrics(
 		}
 		stdDev := math.Sqrt(variance)
 
-		// Sharpe Ratio (assuming 20% annual risk-free rate in Iran, daily rf = 0.20 / 240)
-		dailyRf := 0.20 / TradingDaysPerYear
+		// Sharpe Ratio
 		if stdDev > 1e-8 {
 			metrics.SharpeRatio = ((meanR - dailyRf) / stdDev) * math.Sqrt(TradingDaysPerYear)
 		}
 
-		// Sortino Ratio
+		// Sortino Ratio (MAR = dailyRf consistent with numerator)
 		downsideVariance := sumDownsideSq / n
 		downsideStdDev := math.Sqrt(downsideVariance)
 		if downsideStdDev > 1e-8 {
 			metrics.SortinoRatio = ((meanR - dailyRf) / downsideStdDev) * math.Sqrt(TradingDaysPerYear)
 		}
 
-		// Beta and Alpha relative to benchmark
-		metrics.Beta, metrics.Alpha = calculateBetaAlpha(returns, bmReturns)
+		// Beta and Jensen's Alpha relative to benchmark
+		metrics.Beta, metrics.Alpha = calculateBetaAlpha(returns, bmReturns, dailyRf)
 	}
 
 	// Max Drawdown & Max Drawdown Days
@@ -161,7 +161,7 @@ func CalculatePerformanceMetrics(
 	return metrics
 }
 
-func calculateBetaAlpha(rStrategy, rBm []float64) (float64, float64) {
+func calculateBetaAlpha(rStrategy, rBm []float64, dailyRf float64) (float64, float64) {
 	n := float64(len(rStrategy))
 	if n < 2 || len(rStrategy) != len(rBm) {
 		return 1.0, 0.0
@@ -183,7 +183,8 @@ func calculateBetaAlpha(rStrategy, rBm []float64) (float64, float64) {
 	}
 
 	beta := ((n * sumXY) - (sumX * sumY)) / denom
-	alphaDaily := (sumY - (beta * sumX)) / n
+	// Jensen's Alpha: (meanRp - rf) - beta * (meanRm - rf) = meanRp - beta*meanRm - rf*(1 - beta)
+	alphaDaily := ((sumY - (beta * sumX)) / n) - dailyRf*(1.0-beta)
 	alphaAnnual := alphaDaily * TradingDaysPerYear * 100.0 // Percentage annualized
 
 	return beta, alphaAnnual

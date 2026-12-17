@@ -121,6 +121,31 @@ func (se *SearchEngine) Run(ctx context.Context) ([]Candidate, error) {
 		return nil, fmt.Errorf("no formulas successfully evaluated out of %d candidates", len(formulas))
 	}
 
+	// Recompute Deflated Sharpe Ratio using actual multiple-testing trial count and cross-trial ICIR variance
+	numTrials := len(evaluated)
+	if numTrials > 1 {
+		icirs := make([]float64, numTrials)
+		for i, c := range evaluated {
+			icirs[i] = c.Result.PrimaryICIR
+		}
+		_, stdICIR := CalculateMeanStd(icirs)
+		varSharpe := stdICIR * stdICIR
+		if varSharpe <= 1e-12 {
+			varSharpe = 1.0
+		}
+		for _, c := range evaluated {
+			pStats := c.Result.Horizons[c.Result.PrimaryHorizon]
+			c.Result.DeflatedSharpe = CalculateDeflatedSharpe(
+				c.Result.PrimaryICIR,
+				numTrials,
+				varSharpe,
+				0.0,
+				3.0,
+				pStats.ValidDaysCount,
+			)
+		}
+	}
+
 	// 3. Sort candidates by PenalizedScore descending with deterministic tie-breaking
 	sort.Slice(evaluated, func(i, j int) bool {
 		diff := evaluated[i].Result.PenalizedScore - evaluated[j].Result.PenalizedScore

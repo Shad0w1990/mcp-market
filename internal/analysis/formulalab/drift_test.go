@@ -172,3 +172,27 @@ func TestRunReplayVerification(t *testing.T) {
 		t.Errorf("expected verified horizons in report")
 	}
 }
+
+func TestCreatePredictionSnapshot_DeterministicTiedFractionalRanks(t *testing.T) {
+	scores := map[string]float64{
+		"SYM_B": 1.0,
+		"SYM_A": 1.0,
+		"SYM_C": 2.5,
+		"SYM_D": 2.5,
+	}
+
+	first := CreatePredictionSnapshot("tied_f", "Tied Formula", "2025-04-01", scores)
+	for i := 0; i < 20; i++ {
+		snap := CreatePredictionSnapshot("tied_f", "Tied Formula", "2025-04-01", scores)
+		if snap.SHA256Hash != first.SHA256Hash {
+			t.Fatalf("non-deterministic snapshot hash on iteration %d: %s vs %s", i, snap.SHA256Hash, first.SHA256Hash)
+		}
+	}
+
+	if first.Rankings["SYM_A"] != 1.5 || first.Rankings["SYM_B"] != 1.5 {
+		t.Errorf("expected fractional average rank 1.5 for tied lowest scores, got A=%v B=%v", first.Rankings["SYM_A"], first.Rankings["SYM_B"])
+	}
+	if first.Rankings["SYM_C"] != 3.5 || first.Rankings["SYM_D"] != 3.5 {
+		t.Errorf("expected fractional average rank 3.5 for tied highest scores, got C=%v D=%v", first.Rankings["SYM_C"], first.Rankings["SYM_D"])
+	}
+}

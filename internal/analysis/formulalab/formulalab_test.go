@@ -294,3 +294,58 @@ func TestMultiFactorFundamentalSearchEngine(t *testing.T) {
 		t.Log("Note: search completed without fundamental candidates in top K, but all passed successfully")
 	}
 }
+
+func TestEvaluator_ControlsAndMultiTrialDSR(t *testing.T) {
+	universe := createSyntheticUniverse(4, 45)
+	// Truncate one symbol's early bars to verify verifyNegativeControl handles misaligned bar lengths safely
+	universe["SYM_01"] = universe["SYM_01"][10:]
+
+	ds, err := formulalab.NewDataset(universe, nil, 0.70)
+	if err != nil {
+		t.Fatal(err)
+	}
+	eval := formulalab.NewLabEvaluator(ds, formulalab.DefaultSimulationConfig(), nil)
+
+	f := &formula.Formula{
+		ID:   "ctrl_f",
+		Name: "Control Test",
+		Root: &formula.CrossSectionalNode{
+			Op:  formula.OpRank,
+			Arg: &formula.FeatureNode{Name: "rsi_14"},
+		},
+	}
+
+	singleRes, err := eval.EvaluateTraining(f)
+	if err != nil {
+		t.Fatalf("EvaluateTraining failed: %v", err)
+	}
+	if !singleRes.PositiveControlPass {
+		t.Errorf("expected PositiveControlPass=true when forward signal is injectable")
+	}
+
+	engine := formulalab.NewSearchEngine(formulalab.SearchConfig{
+		Seed:          123,
+		MaxCandidates: 12,
+		MaxDepth:      2,
+		TopK:          5,
+		NumWorkers:    2,
+	}, eval)
+	cands, err := engine.Run(context.Background())
+	if err != nil {
+		t.Fatalf("SearchEngine.Run failed: %v", err)
+	}
+	if len(cands) == 0 {
+		t.Fatal("expected candidates from SearchEngine")
+	}
+
+	for _, c := range cands {
+		singleTrial, err := eval.EvaluateTraining(c.Formula)
+		if err != nil {
+			t.Fatalf("single-trial eval failed: %v", err)
+		}
+		if c.Result.PrimaryICIR > 0 && c.Result.DeflatedSharpe >= singleTrial.DeflatedSharpe {
+			t.Errorf("expected multi-trial DSR (%f) < single-trial DSR (%f) for %s",
+				c.Result.DeflatedSharpe, singleTrial.DeflatedSharpe, c.Formula.ID)
+		}
+	}
+}

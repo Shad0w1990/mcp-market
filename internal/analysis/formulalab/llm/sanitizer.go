@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // AdvisoryPattern defines regex patterns for detecting buy/sell signals, price targets, or financial advice.
@@ -80,8 +81,9 @@ func VerifyFactualAlignment(text string, allowedNumbers []float64, relativeToler
 		relativeTolerance = 0.02 // 2% relative tolerance
 	}
 
-	// Normalize Persian digits to standard ASCII
+	// Normalize Persian digits to standard ASCII (1-to-1 rune correspondence with text)
 	normalizedText := convertPersianDigits(text)
+	textRunes := []rune(text)
 	matches := numberRegex.FindAllStringIndex(normalizedText, -1)
 	var mismatches []FactualMismatch
 	seenNumbers := make(map[float64]bool)
@@ -122,16 +124,18 @@ func VerifyFactualAlignment(text string, allowedNumbers []float64, relativeToler
 		}
 
 		if !matched {
-			// Extract context snippet
-			start := loc[0] - 25
-			if start < 0 {
-				start = 0
+			// Map byte offsets from normalizedText to rune offsets in original text
+			runeStart := utf8.RuneCountInString(normalizedText[:loc[0]])
+			runeEnd := utf8.RuneCountInString(normalizedText[:loc[1]])
+			ctxStart := runeStart - 25
+			if ctxStart < 0 {
+				ctxStart = 0
 			}
-			end := loc[1] + 25
-			if end > len(text) {
-				end = len(text)
+			ctxEnd := runeEnd + 25
+			if ctxEnd > len(textRunes) {
+				ctxEnd = len(textRunes)
 			}
-			snippet := strings.TrimSpace(text[start:end])
+			snippet := strings.TrimSpace(string(textRunes[ctxStart:ctxEnd]))
 
 			mismatches = append(mismatches, FactualMismatch{
 				Number:  num,

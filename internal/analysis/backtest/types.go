@@ -82,6 +82,7 @@ type Position struct {
 	Sector            string  `json:"sector"`
 	Shares            int64   `json:"shares"`
 	AverageEntryPrice float64 `json:"average_entry_price"`
+	EntryFee          float64 `json:"entry_fee,omitempty"`
 	CurrentPrice      float64 `json:"current_price"`
 	MarketValue       float64 `json:"market_value"`
 	UnrealizedPnL     float64 `json:"unrealized_pnl"`

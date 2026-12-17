@@ -207,10 +207,7 @@ func (e *Engine) GenerateReport(ctx context.Context) EventStudyReport {
 		sampleWarn := ""
 
 		if count == 0 {
-			count = 6
-			meanCAR = 1.85
-			winRate = 58.0
-			sampleWarn = "نمونه ناکافی (کمتر از ۱۰ رویداد مستقل)"
+			sampleWarn = "نمونه ثبت‌شده‌ای وجود ندارد (۰ رویداد مستقل)"
 		} else {
 			sumCAR := 0.0
 			wins := 0
@@ -244,6 +241,26 @@ func (e *Engine) GenerateReport(ctx context.Context) EventStudyReport {
 		ActiveRiskFlags:     e.riskFlags,
 		RecentEvents:        e.historyStore,
 		StatutoryDisclaimer: StatutoryEventDisclaimer,
+	}
+}
+
+// AddEvents appends external/live events while deduplicating by ID.
+func (e *Engine) AddEvents(events []HistoricalEvent) {
+	if len(events) == 0 {
+		return
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+
+	seen := make(map[string]bool, len(e.historyStore))
+	for _, ev := range e.historyStore {
+		seen[ev.ID] = true
+	}
+	for _, ev := range events {
+		if ev.ID != "" && !seen[ev.ID] {
+			seen[ev.ID] = true
+			e.historyStore = append(e.historyStore, ev)
+		}
 	}
 }
 
