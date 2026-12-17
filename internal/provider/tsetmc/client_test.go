@@ -384,3 +384,44 @@ func TestTSETMC_PurgeExpired(t *testing.T) {
 		t.Fatalf("expected at least 1 purged entry, got %d", purged)
 	}
 }
+
+func TestGetClientTypeHistory_PrimaryAndReserve(t *testing.T) {
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/ClientType/GetClientTypeHistory/111", func(w http.ResponseWriter, r *http.Request) {
+		_, _ = w.Write([]byte(`{"clientType":[{"recDate":20261215,"buy_I_Volume":400000,"buy_N_Volume":100000,"buy_I_Count":200,"buy_N_Count":5,"sell_I_Volume":300000,"sell_N_Volume":200000,"sell_I_Count":150,"sell_N_Count":10}]}`))
+	})
+	mux.HandleFunc("/api/ClientType/GetClientTypeHistory/222", func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "cdn down", http.StatusBadGateway)
+	})
+	mux.HandleFunc("/tsev2/data/clienttype.aspx", func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("i") == "222" {
+			_, _ = w.Write([]byte("20261214,310,6,210,8,550000,150000,450000,250000"))
+			return
+		}
+		http.NotFound(w, r)
+	})
+	srv := httptest.NewServer(mux)
+	defer srv.Close()
+
+	opts := DefaultClientOptions()
+	opts.BaseURL = srv.URL
+	opts.OldBaseURL = srv.URL
+	opts.RateLimitRPS = 100
+	cli := NewClient(opts)
+
+	primary, err := cli.GetClientTypeHistory(context.Background(), "111")
+	if err != nil {
+		t.Fatalf("primary GetClientTypeHistory failed: %v", err)
+	}
+	if primary["2026-12-15"].BuyIVolume != 400000 || primary["2026-12-15"].BuyCountI != 200 {
+		t.Errorf("unexpected primary row: %+v", primary["2026-12-15"])
+	}
+
+	reserve, err := cli.GetClientTypeHistory(context.Background(), "222")
+	if err != nil {
+		t.Fatalf("reserve GetClientTypeHistory failed: %v", err)
+	}
+	if reserve["2026-12-14"].BuyIVolume != 550000 || reserve["2026-12-14"].SellNVolume != 250000 {
+		t.Errorf("unexpected reserve row: %+v", reserve["2026-12-14"])
+	}
+}

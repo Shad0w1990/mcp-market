@@ -86,8 +86,9 @@ type Client struct {
 	historyCache       *cache.Cache[SymbolHistoryOutput]
 	insCodeMap         *cache.Cache[string] // Symbol -> InsCode
 	sectorMapCache     *cache.Cache[map[string]string]
-	marketWatchCache   *cache.Cache[MarketWatchOutput]
-	clientTypeAllCache *cache.Cache[map[string]ClientTypeAllItem]
+	marketWatchCache     *cache.Cache[MarketWatchOutput]
+	clientTypeAllCache   *cache.Cache[map[string]ClientTypeAllItem]
+	clientTypeHistCache  *cache.Cache[map[string]ClientTypeAllItem]
 }
 
 // NewClient creates a new TSETMC API Client.
@@ -139,8 +140,9 @@ func NewClient(opts ClientOptions) *Client {
 		historyCache:       cache.New[SymbolHistoryOutput](),
 		insCodeMap:         cache.New[string](),
 		sectorMapCache:     cache.New[map[string]string](),
-		marketWatchCache:   cache.New[MarketWatchOutput](),
-		clientTypeAllCache: cache.New[map[string]ClientTypeAllItem](),
+		marketWatchCache:    cache.New[MarketWatchOutput](),
+		clientTypeAllCache:  cache.New[map[string]ClientTypeAllItem](),
+		clientTypeHistCache: cache.New[map[string]ClientTypeAllItem](),
 	}
 }
 
@@ -182,6 +184,9 @@ func (c *Client) ClearCache() {
 	if c.clientTypeAllCache != nil {
 		c.clientTypeAllCache.Clear()
 	}
+	if c.clientTypeHistCache != nil {
+		c.clientTypeHistCache.Clear()
+	}
 }
 
 // PurgeExpired removes expired entries across all typed caches and returns the total purged count.
@@ -222,6 +227,9 @@ func (c *Client) PurgeExpired() int {
 	}
 	if c.clientTypeAllCache != nil {
 		purged += c.clientTypeAllCache.PurgeExpired()
+	}
+	if c.clientTypeHistCache != nil {
+		purged += c.clientTypeHistCache.PurgeExpired()
 	}
 	return purged
 }
@@ -1176,6 +1184,118 @@ func (c *Client) GetClientTypeAll(ctx context.Context) (map[string]ClientTypeAll
 		c.clientTypeAllCache.Set("all", result, c.opts.MarketWatchTTL)
 	}
 	return result, nil
+}
+
+// GetClientTypeHistory fetches historical daily individual/institutional trading flow for an instrument,
+// keyed by Gregorian date ("YYYY-MM-DD"). Uses cdn.tsetmc.com primary and old.tsetmc.com reserve.
+func (c *Client) GetClientTypeHistory(ctx context.Context, insCode string) (map[string]ClientTypeAllItem, error) {
+	insCode = strings.TrimSpace(insCode)
+	if insCode == "" {
+		return nil, fmt.Errorf("insCode is empty")
+	}
+	if cached, _, found := c.clientTypeHistCache.Get(insCode); found {
+		return cached, nil
+	}
+
+	var result map[string]ClientTypeAllItem
+	endpoint := fmt.Sprintf("/api/ClientType/GetClientTypeHistory/%s", insCode)
+	if body, err := c.doRequest(ctx, endpoint); err == nil && len(body) > 0 {
+		var raw RawClientTypeHistoryResponse
+		if jsonErr := json.Unmarshal(body, &raw); jsonErr == nil && len(raw.ClientType) > 0 {
+			result = make(map[string]ClientTypeAllItem, len(raw.ClientType))
+			for _, item := range raw.ClientType {
+				dNum := item.RecDate
+				if dNum <= 0 {
+					dNum = item.DEven
+				}
+				dateKey := formatYYYYMMDD(dNum)
+				if dateKey == "" {
+					continue
+				}
+				buyCI := item.BuyICount
+				if buyCI == 0 {
+					buyCI = item.BuyCountI
+				}
+				buyCN := item.BuyNCount
+				if buyCN == 0 {
+					buyCN = item.BuyCountN
+				}
+				sellCI := item.SellICount
+				if sellCI == 0 {
+					sellCI = item.SellCountI
+				}
+				sellCN := item.SellNCount
+				if sellCN == 0 {
+					sellCN = item.SellCountN
+				}
+				result[dateKey] = ClientTypeAllItem{
+					InsCode:     insCode,
+					BuyCountI:   buyCI,
+					BuyCountN:   buyCN,
+					BuyIVolume:  int64(item.BuyIVolume),
+					BuyNVolume:  int64(item.BuyNVolume),
+					SellCountI:  sellCI,
+					SellCountN:  sellCN,
+					SellIVolume: int64(item.SellIVolume),
+					SellNVolume: int64(item.SellNVolume),
+				}
+			}
+		}
+	}
+
+	if len(result) == 0 {
+		body, err := c.doOldRequest(ctx, fmt.Sprintf("/tsev2/data/clienttype.aspx?i=%s", insCode))
+		if err != nil {
+			return nil, err
+		}
+		result = parseClientTypeHistoryCSV(insCode, string(body))
+	}
+
+	if len(result) > 0 {
+		c.clientTypeHistCache.Set(insCode, result, c.opts.HistoryTTL)
+	}
+	return result, nil
+}
+
+func formatYYYYMMDD(d int) string {
+	if d < 19000101 || d > 29991231 {
+		return ""
+	}
+	y := d / 10000
+	m := (d / 100) % 100
+	day := d % 100
+	return fmt.Sprintf("%04d-%02d-%02d", y, m, day)
+}
+
+func parseClientTypeHistoryCSV(insCode, payload string) map[string]ClientTypeAllItem {
+	out := make(map[string]ClientTypeAllItem)
+	for _, row := range strings.Split(payload, ";") {
+		row = strings.TrimSpace(row)
+		if row == "" {
+			continue
+		}
+		cols := strings.Split(row, ",")
+		if len(cols) < 9 {
+			continue
+		}
+		dNum := int(parseIntCol(cols[0]))
+		dateKey := formatYYYYMMDD(dNum)
+		if dateKey == "" {
+			continue
+		}
+		out[dateKey] = ClientTypeAllItem{
+			InsCode:     insCode,
+			BuyCountI:   parseIntCol(cols[1]),
+			BuyCountN:   parseIntCol(cols[2]),
+			SellCountI:  parseIntCol(cols[3]),
+			SellCountN:  parseIntCol(cols[4]),
+			BuyIVolume:  parseIntCol(cols[5]),
+			BuyNVolume:  parseIntCol(cols[6]),
+			SellIVolume: parseIntCol(cols[7]),
+			SellNVolume: parseIntCol(cols[8]),
+		}
+	}
+	return out
 }
 
 func parseMarketWatchPlusCSV(payload string, sectors map[string]string) (*MarketWatchOutput, error) {

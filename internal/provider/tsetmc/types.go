@@ -220,3 +220,26 @@ type RawClientTypeAllItem struct {
 type RawClientTypeAllResponse struct {
 	ClientTypeAllDto []RawClientTypeAllItem `json:"clientTypeAllDto"`
 }
+
+// RawClientTypeHistoryItem represents one daily row in GetClientTypeHistory/{insCode} JSON.
+type RawClientTypeHistoryItem struct {
+	RecDate     int     `json:"recDate"`
+	DEven       int     `json:"dEven"`
+	BuyIVolume  float64 `json:"buy_I_Volume"`
+	BuyNVolume  float64 `json:"buy_N_Volume"`
+	BuyICount   int64   `json:"buy_I_Count"`
+	BuyNCount   int64   `json:"buy_N_Count"`
+	BuyCountI   int64   `json:"buy_CountI"`
+	BuyCountN   int64   `json:"buy_CountN"`
+	SellIVolume float64 `json:"sell_I_Volume"`
+	SellNVolume float64 `json:"sell_N_Volume"`
+	SellICount  int64   `json:"sell_I_Count"`
+	SellNCount  int64   `json:"sell_N_Count"`
+	SellCountI  int64   `json:"sell_CountI"`
+	SellCountN  int64   `json:"sell_CountN"`
+}
+
+// RawClientTypeHistoryResponse represents GetClientTypeHistory/{insCode} JSON.
+type RawClientTypeHistoryResponse struct {
+	ClientType []RawClientTypeHistoryItem `json:"clientType"`
+}
