@@ -188,6 +188,18 @@ func mapFlowToGoldenMarket(flow int) golden.MarketCategory {
 	}
 }
 
+func computeBuyerPowerRatio(ct tsetmc.ClientTypeAllItem) float64 {
+	if ct.BuyCountI <= 0 || ct.SellCountI <= 0 || ct.SellIVolume <= 0 || ct.BuyIVolume <= 0 {
+		return 0
+	}
+	perCapBuy := float64(ct.BuyIVolume) / float64(ct.BuyCountI)
+	perCapSell := float64(ct.SellIVolume) / float64(ct.SellCountI)
+	if perCapSell <= 0 {
+		return 0
+	}
+	return math.Round((perCapBuy/perCapSell)*100) / 100
+}
+
 func buildGoldenSymbolFromWatch(item tsetmc.MarketWatchItem, ct tsetmc.ClientTypeAllItem) golden.GoldenSymbolInput {
 	sectorName := strings.TrimSpace(item.SectorName)
 	if sectorName == "" {
@@ -236,14 +248,7 @@ func buildGoldenSymbolFromWatch(item tsetmc.MarketWatchItem, ct tsetmc.ClientTyp
 		peRatio = math.Round(peRatio*100) / 100
 	}
 
-	buyerPowerRatio := 0.0
-	if ct.BuyCountI > 0 && ct.SellCountI > 0 && ct.SellIVolume > 0 && ct.BuyIVolume > 0 {
-		perCapBuy := float64(ct.BuyIVolume) / float64(ct.BuyCountI)
-		perCapSell := float64(ct.SellIVolume) / float64(ct.SellCountI)
-		if perCapSell > 0 {
-			buyerPowerRatio = math.Round((perCapBuy/perCapSell)*100) / 100
-		}
-	}
+	buyerPowerRatio := computeBuyerPowerRatio(ct)
 
 	return golden.GoldenSymbolInput{
 		Symbol:         item.Symbol,
@@ -797,9 +802,10 @@ func (s *Service) buildLiveGoldenSessionsAndWindows(ctx context.Context, maxSess
 	}
 
 	type symSeries struct {
-		meta    golden.GoldenSymbolInput
-		candles []technical.Candle
-		byDate  map[string]int
+		meta     golden.GoldenSymbolInput
+		candles  []technical.Candle
+		byDate   map[string]int
+		ctByDate map[string]tsetmc.ClientTypeAllItem
 	}
 
 	results := make([]symSeries, len(candidates))
@@ -836,7 +842,8 @@ func (s *Service) buildLiveGoldenSessionsAndWindows(ctx context.Context, maxSess
 				for k, c := range sorted {
 					dateIdx[c.Date] = k
 				}
-				results[idx] = symSeries{meta: sym, candles: sorted, byDate: dateIdx}
+				ctHist, _ := client.GetClientTypeHistory(ctx, sym.InsCode)
+				results[idx] = symSeries{meta: sym, candles: sorted, byDate: dateIdx, ctByDate: ctHist}
 			}
 		}()
 	}
@@ -939,6 +946,21 @@ func (s *Service) buildLiveGoldenSessionsAndWindows(ctx context.Context, maxSess
 				symCopy.Status = "IS"
 			} else {
 				symCopy.Status = "A"
+			}
+
+			// Point-in-time client type flow (avoids leaking today's live buyer power into historical dates).
+			if len(sr.ctByDate) > 0 {
+				if ctRow, hasCT := sr.ctByDate[dateKey]; hasCT {
+					symCopy.BuyerPowerRatio = computeBuyerPowerRatio(ctRow)
+					symCopy.IndividualNetVol = ctRow.BuyIVolume - ctRow.SellIVolume
+					symCopy.LegalBuyVolume = ctRow.BuyNVolume
+					symCopy.LegalSellVolume = ctRow.SellNVolume
+				} else {
+					symCopy.BuyerPowerRatio = 0
+					symCopy.IndividualNetVol = 0
+					symCopy.LegalBuyVolume = 0
+					symCopy.LegalSellVolume = 0
+				}
 			}
 
 			// Point-in-time permitted daily bounds and proxy liquidity depth (no future leakage).

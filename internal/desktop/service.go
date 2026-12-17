@@ -144,6 +144,14 @@ func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
 	approvedHypFile := filepath.Join(appData, "IranMarketMCP", "approved_hypotheses.json")
 	approvedHypotheses := loadApprovedHypotheses(approvedHypFile)
 
+	var macroProv macro.Provider = macro.NewMemoryProvider()
+	ideaCrawl := ideaminer.NewCrawler()
+	ideaSrcs := ideaminer.DefaultSources()
+	if client != nil {
+		macroProv = macro.NewLiveProvider(nil, nil)
+		ideaCrawl = ideaminer.NewLiveCrawler(nil, ideaSrcs)
+	}
+
 	return &Service{
 		cfg:                cfg,
 		tsetmcClient:       client,
@@ -157,9 +165,9 @@ func NewService(cfg *config.Config, client *tsetmc.Client) *Service {
 		presetStore:        pStore,
 		llmSettingsStore:   llmStore,
 		llmAssistant:       llmAsst,
-		macroProvider:      macro.NewMemoryProvider(),
-		ideaCrawler:        ideaminer.NewCrawler(),
-		ideaSources:        ideaminer.DefaultSources(),
+		macroProvider:      macroProv,
+		ideaCrawler:        ideaCrawl,
+		ideaSources:        ideaSrcs,
 		eventEngine:        events.NewEngine(),
 		goldenEngine:       golden.NewEngine(),
 		liveUniverseTTL:    defaultLiveUniverseTTL,
@@ -2049,7 +2057,10 @@ func (s *Service) GetMacroSnapshot() contract.Response[macro.MacroSnapshot] {
 		)
 	}
 
-	snap, err := provider.GetSnapshot(context.Background())
+	ctx, cancel := context.WithTimeout(s.parentContext(), 12*time.Second)
+	defer cancel()
+
+	snap, err := provider.GetSnapshot(ctx)
 	if err != nil {
 		return makeErrorResponse[macro.MacroSnapshot](
 			contract.ErrInternal,
@@ -2070,13 +2081,33 @@ func (s *Service) GetMacroSnapshot() contract.Response[macro.MacroSnapshot] {
 			Severity: "info",
 		},
 	}
-	if _, isMem := provider.(*macro.MemoryProvider); isMem {
+	switch p := provider.(type) {
+	case *macro.MemoryProvider:
 		meta.Source = "demo_static+macro_level1_indicators"
 		warnings = append(warnings, contract.Warning{
 			Code:     "DEMO_STATIC_DATA",
 			Message:  "اعداد کلان از منبع نمونهٔ آفلاین خوانده شده‌اند و دادهٔ زندهٔ بازار نیستند.",
 			Severity: "warning",
 		})
+	case *macro.LiveProvider:
+		st := p.LastSnapshotStatus()
+		if st.LiveCount == 0 {
+			meta.Source = "demo_static+macro_level1_indicators"
+			warnings = append(warnings, contract.Warning{
+				Code:     "DEMO_STATIC_DATA",
+				Message:  "هیچ منبع زنده‌ای در دسترس نبود؛ اعداد کلان از پشتیبان نمونهٔ آفلاین خوانده شده‌اند.",
+				Severity: "warning",
+			})
+		} else {
+			meta.Source = strings.Join(st.ActiveSources, "+") + "+macro_level1_indicators"
+			if len(st.FallbackIDs) > 0 {
+				warnings = append(warnings, contract.Warning{
+					Code:     "PARTIAL_LIVE_FALLBACK",
+					Message:  fmt.Sprintf("شاخص‌های %s منبع زندهٔ عمومی نداشتند و از پشتیبان آفلاین خوانده شدند.", strings.Join(st.FallbackIDs, "، ")),
+					Severity: "info",
+				})
+			}
+		}
 	}
 
 	return contract.Success(*snap, &meta, warnings...)
@@ -2107,7 +2138,10 @@ func (s *Service) GetMacroHistory(indicatorID string, limit int) contract.Respon
 		)
 	}
 
-	series, err := provider.GetHistory(context.Background(), trimmed, limit)
+	ctx, cancel := context.WithTimeout(s.parentContext(), 10*time.Second)
+	defer cancel()
+
+	series, err := provider.GetHistory(ctx, trimmed, limit)
 	if err != nil {
 		return makeErrorResponse[macro.MacroSeries](
 			contract.ErrNotFound,
@@ -2148,26 +2182,37 @@ func (s *Service) MineIdeas(req ideaminer.MineIdeasRequest) contract.Response[id
 		maxItems = 10
 	}
 
+	ctx, cancel := context.WithTimeout(s.parentContext(), 15*time.Second)
+	defer cancel()
+
 	var allArticles []ideaminer.RawArticle
 	sourceIDs := req.SourceIDs
 	if len(sourceIDs) == 0 {
 		sourceIDs = []string{""}
 	}
 
+	usedLiveRSS := false
 	for _, src := range sourceIDs {
-		arts, err := crawler.FetchArticles(context.Background(), src, maxItems)
+		arts, err := crawler.FetchArticles(ctx, src, maxItems)
 		if err == nil {
 			allArticles = append(allArticles, arts...)
+			if crawler.LastFetchWasLive() {
+				usedLiveRSS = true
+			}
 		}
 	}
 
 	var ideas []ideaminer.MinedIdea
 	neutralizedAttacks := 0
+	sectorFilter := strings.TrimSpace(req.Sector)
 
 	for _, art := range allArticles {
 		idea := ideaminer.ConvertToIdea(art)
 		if idea.InjectionFlagged {
 			neutralizedAttacks++
+		}
+		if sectorFilter != "" && !strings.EqualFold(sectorFilter, "ALL") && !strings.Contains(idea.TargetSector, sectorFilter) {
+			continue
 		}
 		ideas = append(ideas, idea)
 	}
@@ -2181,14 +2226,18 @@ func (s *Service) MineIdeas(req ideaminer.MineIdeasRequest) contract.Response[id
 		StatutoryDisclaimer: ideaminer.StatutoryMinerDisclaimer,
 	}
 
-	meta := contract.NewMeta("demo_static+idea_miner")
-	warnings := []contract.Warning{
-		{
+	sourceLabel := "demo_static+idea_miner"
+	var warnings []contract.Warning
+	if usedLiveRSS {
+		sourceLabel = "live_rss+idea_miner"
+	} else {
+		warnings = append(warnings, contract.Warning{
 			Code:     "DEMO_STATIC_DATA",
-			Message:  "اخبار ایده‌کاوی در حال حاضر از مجموعهٔ نمونهٔ آفلاین خوانده می‌شوند و خزش زندهٔ RSS فعال نیست.",
+			Message:  "اخبار ایده‌کاوی در حال حاضر از مجموعهٔ نمونهٔ آفلاین خوانده می‌شوند و خزش زندهٔ RSS در دسترس نبود.",
 			Severity: "warning",
-		},
+		})
 	}
+	meta := contract.NewMeta(sourceLabel)
 	if neutralizedAttacks > 0 {
 		warnings = append(warnings, contract.Warning{
 			Code:     "INJECTION_ATTACK_NEUTRALIZED",
@@ -2202,9 +2251,40 @@ func (s *Service) MineIdeas(req ideaminer.MineIdeasRequest) contract.Response[id
 
 // EvaluatePersianEmbeddings runs localized evaluation for nomic-embed model on Persian financial vocabulary.
 func (s *Service) EvaluatePersianEmbeddings() contract.Response[ideaminer.EmbeddingBenchmarkResult] {
-	res := ideaminer.EvaluateNomicEmbedPersian()
-	meta := contract.NewMeta("nomic_embed_persian_benchmark")
-	return contract.Success(res, &meta)
+	s.mu.RLock()
+	store := s.llmSettingsStore
+	online := s.tsetmcClient != nil
+	s.mu.RUnlock()
+
+	var embedFn ideaminer.EmbedderFunc
+	if online && store != nil {
+		cfg := store.Get()
+		if strings.TrimSpace(cfg.BaseURL) != "" {
+			cli := llm.NewClient(llm.Config{
+				BaseURL: cfg.BaseURL,
+				Model:   "nomic-embed-text-v1.5",
+				Timeout: 3 * time.Second,
+			}, nil)
+			embedFn = func(ctx context.Context, texts []string) ([][]float64, error) {
+				return cli.Embed(ctx, "nomic-embed-text-v1.5", texts)
+			}
+		}
+	}
+
+	ctx, cancel := context.WithTimeout(s.parentContext(), 4*time.Second)
+	defer cancel()
+
+	res, usedLive := ideaminer.EvaluateNomicEmbedPersianWithEmbedder(ctx, embedFn)
+	if usedLive {
+		meta := contract.NewMeta("lmstudio+nomic_embed_persian_benchmark")
+		return contract.Success(res, &meta)
+	}
+	meta := contract.NewMeta("demo_static+nomic_embed_persian_benchmark")
+	return contract.Success(res, &meta, contract.Warning{
+		Code:     "DEMO_STATIC_DATA",
+		Message:  "مدل امبدینگ محلی LM Studio متصل نبود؛ ارقام از بنچمارک مرجع آفلاین خوانده شدند.",
+		Severity: "info",
+	})
 }
 
 // GetEventStudyReport returns descriptive historical event study statistics and active risk context (P3 L2-3).

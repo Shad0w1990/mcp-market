@@ -17,6 +17,7 @@ import (
 	"mcp-market/internal/analysis/formulalab/llm"
 	"mcp-market/internal/analysis/golden"
 	"mcp-market/internal/analysis/ideaminer"
+	"mcp-market/internal/analysis/macro"
 	"mcp-market/internal/analysis/research"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/config"
@@ -2003,6 +2004,89 @@ func TestService_LiveTSETMCAndCodalIntegration_OfflineMock(t *testing.T) {
 	}
 	if hasWarningCode(evRes.Warnings, "DEMO_STATIC_DATA") {
 		t.Errorf("did not expect DEMO_STATIC_DATA when live Codal events loaded")
+	}
+}
+
+func TestService_LiveIntegration_MacroAndIdeaMiner(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/tgju":
+			_, _ = w.Write([]byte(`{"current":{"price_dollar_rl":{"p":"840,000","d":"4,000","dp":"0.48"},"sekeb":{"p":"730,000,000","d":"2,000,000","dp":"0.27"}}}`))
+		case "/rss/main":
+			_, _ = w.Write([]byte(`<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><item><title>ورود پول حقیقی به سهام فولاد و مس</title><link>https://example.com/1</link><description>رشد تقاضا</description></item></channel></rss>`))
+		case "/robots.txt":
+			_, _ = w.Write([]byte("User-agent: *\nDisallow:\n"))
+		case "/v1/embeddings":
+			var req struct {
+				Input []string `json:"input"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&req)
+			type embItem struct {
+				Index     int       `json:"index"`
+				Embedding []float64 `json:"embedding"`
+			}
+			data := make([]embItem, len(req.Input))
+			for i := range req.Input {
+				if i < 6 {
+					data[i] = embItem{Index: i, Embedding: []float64{1, 0}}
+				} else if i%2 == 0 {
+					data[i] = embItem{Index: i, Embedding: []float64{1, 0}}
+				} else {
+					data[i] = embItem{Index: i, Embedding: []float64{0, 1}}
+				}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"data": data})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	tsetmcCli := tsetmc.NewClient(tsetmc.ClientOptions{BaseURL: srv.URL, OldBaseURL: srv.URL})
+	svc := NewService(config.DefaultConfig(), tsetmcCli)
+	svc.SetMacroProvider(macro.NewLiveProvider(srv.Client(), &macro.LiveEndpoints{
+		TGJUURLs: []string{srv.URL + "/tgju"},
+	}))
+	svc.SetIdeaCrawler(ideaminer.NewLiveCrawler(srv.Client(), []ideaminer.IdeaSource{
+		{ID: "donya_bourse", Name: "اقتصاد آنلاین", URL: srv.URL + "/rss/main", IsActive: true, RobotsOK: true},
+	}))
+	llmStore, err := llm.NewSettingsStore(t.TempDir())
+	if err != nil {
+		t.Fatalf("NewSettingsStore failed: %v", err)
+	}
+	if _, err := llmStore.Save(llm.LMStudioSettings{BaseURL: srv.URL + "/v1", TimeoutSeconds: 5}); err != nil {
+		t.Fatalf("llmStore.Save failed: %v", err)
+	}
+	svc.SetLMStudioSettingsStore(llmStore)
+
+	// 1. Live Macro should not emit DEMO_STATIC_DATA
+	mRes := svc.GetMacroSnapshot()
+	if mRes.Status != contract.StatusSuccess || mRes.Data == nil {
+		t.Fatalf("GetMacroSnapshot failed: %+v", mRes.Error)
+	}
+	if hasWarningCode(mRes.Warnings, "DEMO_STATIC_DATA") {
+		t.Errorf("did not expect DEMO_STATIC_DATA when live macro sources succeeded")
+	}
+	if !hasWarningCode(mRes.Warnings, "PARTIAL_LIVE_FALLBACK") {
+		t.Errorf("expected PARTIAL_LIVE_FALLBACK for unconfigured indicators, got %+v", mRes.Warnings)
+	}
+
+	// 2. Live RSS IdeaMiner should not emit DEMO_STATIC_DATA
+	iRes := svc.MineIdeas(ideaminer.MineIdeasRequest{SourceIDs: []string{"donya_bourse"}, MaxItems: 5})
+	if iRes.Status != contract.StatusSuccess || iRes.Data == nil || len(iRes.Data.Ideas) != 1 {
+		t.Fatalf("MineIdeas live failed: %+v", iRes)
+	}
+	if hasWarningCode(iRes.Warnings, "DEMO_STATIC_DATA") {
+		t.Errorf("did not expect DEMO_STATIC_DATA when live RSS succeeded")
+	}
+
+	// 3. Live LM Studio embeddings evaluation
+	eRes := svc.EvaluatePersianEmbeddings()
+	if eRes.Status != contract.StatusSuccess || eRes.Data == nil || !eRes.Data.IsQualified {
+		t.Fatalf("EvaluatePersianEmbeddings live failed: %+v", eRes)
+	}
+	if hasWarningCode(eRes.Warnings, "DEMO_STATIC_DATA") {
+		t.Errorf("did not expect DEMO_STATIC_DATA when live embeddings succeeded")
 	}
 }
 
