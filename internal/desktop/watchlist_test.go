@@ -2,6 +2,7 @@ package desktop
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -88,7 +89,44 @@ func TestFileWatchlistStore_CRUD(t *testing.T) {
 	}
 }
 
+func TestFileWatchlistStore_PersistenceAcrossReopen(t *testing.T) {
+	tempAppData := t.TempDir()
+	t.Setenv("APPDATA", tempAppData)
+
+	// Default empty path should resolve to %APPDATA%\IranMarketMCP\watchlists.json
+	store1, err := NewFileWatchlistStore("")
+	if err != nil {
+		t.Fatalf("NewFileWatchlistStore default failed: %v", err)
+	}
+	expectedPath := filepath.Join(tempAppData, "IranMarketMCP", "watchlists.json")
+	if _, statErr := os.Stat(expectedPath); statErr != nil {
+		t.Fatalf("expected watchlists.json at %s, got err: %v", expectedPath, statErr)
+	}
+
+	created, err := store1.Create("پتروشیمی")
+	if err != nil {
+		t.Fatalf("Create failed: %v", err)
+	}
+	if _, err := store1.AddSymbol(created.ID, "زاگرس"); err != nil {
+		t.Fatalf("AddSymbol failed: %v", err)
+	}
+
+	// Reopen from disk to verify persistence across restarts
+	store2, err := NewFileWatchlistStore("")
+	if err != nil {
+		t.Fatalf("reopen NewFileWatchlistStore failed: %v", err)
+	}
+	reloaded, err := store2.Get(created.ID)
+	if err != nil {
+		t.Fatalf("expected persisted watchlist %s after reopen: %v", created.ID, err)
+	}
+	if reloaded.Name != "پتروشیمی" || len(reloaded.Symbols) != 1 || reloaded.Symbols[0] != "زاگرس" {
+		t.Fatalf("unexpected persisted watchlist payload: %+v", reloaded)
+	}
+}
+
 func TestService_WatchlistIPC(t *testing.T) {
+	t.Setenv("APPDATA", t.TempDir())
 	cfg := config.DefaultConfig()
 	svc := NewService(cfg, nil)
 	svc.Startup(context.Background())

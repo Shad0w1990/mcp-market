@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -60,24 +61,31 @@ type FileWatchlistStore struct {
 }
 
 // NewFileWatchlistStore initializes a new FileWatchlistStore at the given path.
+// If filePath is empty, it defaults to %APPDATA%\IranMarketMCP\watchlists.json.
 func NewFileWatchlistStore(filePath string) (*FileWatchlistStore, error) {
+	if filePath == "" {
+		appData := os.Getenv("APPDATA")
+		if appData == "" {
+			appData = os.TempDir()
+		}
+		filePath = filepath.Join(appData, "IranMarketMCP", "watchlists.json")
+	}
+
 	store := &FileWatchlistStore{
 		filePath: filePath,
 		lists:    make(map[string]*Watchlist),
 	}
 
-	if filePath != "" {
-		if err := store.load(); err != nil {
-			// If file doesn't exist, create default watchlist
-			if os.IsNotExist(err) {
-				store.seedDefault()
-				_ = store.save()
-			} else {
-				return nil, fmt.Errorf("failed to load watchlists: %w", err)
+	if err := store.load(); err != nil {
+		// If file doesn't exist, create default watchlist
+		if os.IsNotExist(err) {
+			store.seedDefault()
+			if saveErr := store.save(); saveErr != nil {
+				return nil, fmt.Errorf("failed to persist default watchlist: %w", saveErr)
 			}
+		} else {
+			return nil, fmt.Errorf("failed to load watchlists: %w", err)
 		}
-	} else {
-		store.seedDefault()
 	}
 
 	return store, nil
@@ -148,10 +156,14 @@ func (s *FileWatchlistStore) save() error {
 	if err := os.WriteFile(tmpPath, data, 0644); err != nil {
 		return err
 	}
-	return os.Rename(tmpPath, s.filePath)
+	if err := os.Rename(tmpPath, s.filePath); err != nil {
+		_ = os.Remove(tmpPath)
+		return err
+	}
+	return nil
 }
 
-// List returns all watchlists.
+// List returns all watchlists in deterministic order (default first).
 func (s *FileWatchlistStore) List() []Watchlist {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -160,6 +172,18 @@ func (s *FileWatchlistStore) List() []Watchlist {
 	for _, l := range s.lists {
 		out = append(out, *l)
 	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].ID == "default" {
+			return true
+		}
+		if out[j].ID == "default" {
+			return false
+		}
+		if !out[i].CreatedAt.Equal(out[j].CreatedAt) {
+			return out[i].CreatedAt.Before(out[j].CreatedAt)
+		}
+		return out[i].ID < out[j].ID
+	})
 	return out
 }
 
@@ -196,7 +220,10 @@ func (s *FileWatchlistStore) Create(name string) (*Watchlist, error) {
 	}
 
 	s.lists[id] = wl
-	_ = s.save()
+	if err := s.save(); err != nil {
+		delete(s.lists, id)
+		return nil, err
+	}
 	return wl, nil
 }
 
@@ -209,12 +236,16 @@ func (s *FileWatchlistStore) Delete(id string) error {
 		return errors.New("دیده‌بان اصلی قابل حذف نیست (Cannot delete default watchlist)")
 	}
 
-	if _, ok := s.lists[id]; !ok {
+	prev, ok := s.lists[id]
+	if !ok {
 		return fmt.Errorf("watchlist not found: %s", id)
 	}
 
 	delete(s.lists, id)
-	_ = s.save()
+	if err := s.save(); err != nil {
+		s.lists[id] = prev
+		return err
+	}
 	return nil
 }
 
@@ -239,9 +270,15 @@ func (s *FileWatchlistStore) AddSymbol(id string, symbol string) (*Watchlist, er
 		}
 	}
 
-	wl.Symbols = append(wl.Symbols, sym)
+	prevSyms := wl.Symbols
+	prevUpdated := wl.UpdatedAt
+	wl.Symbols = append(append([]string(nil), wl.Symbols...), sym)
 	wl.UpdatedAt = time.Now()
-	_ = s.save()
+	if err := s.save(); err != nil {
+		wl.Symbols = prevSyms
+		wl.UpdatedAt = prevUpdated
+		return nil, err
+	}
 	return wl, nil
 }
 
@@ -267,8 +304,14 @@ func (s *FileWatchlistStore) RemoveSymbol(id string, symbol string) (*Watchlist,
 		}
 	}
 
+	prevSyms := wl.Symbols
+	prevUpdated := wl.UpdatedAt
 	wl.Symbols = filtered
 	wl.UpdatedAt = time.Now()
-	_ = s.save()
+	if err := s.save(); err != nil {
+		wl.Symbols = prevSyms
+		wl.UpdatedAt = prevUpdated
+		return nil, err
+	}
 	return wl, nil
 }

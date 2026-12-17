@@ -14,14 +14,33 @@ import (
 )
 
 func main() {
-	cfg := config.DefaultConfig()
-	tsetmcClient := tsetmc.NewClient(tsetmc.DefaultClientOptions())
+	cfg := config.LoadConfig()
+	tsetmcOpts := tsetmc.DefaultClientOptions()
+	if cfg.TSETMCBaseURL != "" {
+		tsetmcOpts.BaseURL = cfg.TSETMCBaseURL
+	}
+	if cfg.OldTSETMCBaseURL != "" {
+		tsetmcOpts.OldBaseURL = cfg.OldTSETMCBaseURL
+	}
+	if cfg.TSETMCRateLimitRPS > 0 {
+		tsetmcOpts.RateLimitRPS = cfg.TSETMCRateLimitRPS
+	}
+	if cfg.RequestTimeout > 0 {
+		tsetmcOpts.RequestTimeout = cfg.RequestTimeout
+	}
+	if cfg.MaxConcurrency > 0 {
+		tsetmcOpts.MaxConcurrent = cfg.MaxConcurrency
+	}
+	tsetmcClient := tsetmc.NewClient(tsetmcOpts)
 	svc := desktop.NewService(cfg, tsetmcClient)
 
 	err := wails.Run(&options.App{
-		Title:  "IranMarketMCP - دیده‌بان و پایش بازار سرمایه",
-		Width:  1280,
-		Height: 800,
+		Title:            "IranMarketMCP - دیده‌بان و پایش بازار سرمایه",
+		Width:            1440,
+		Height:           900,
+		MinWidth:         1024,
+		MinHeight:        700,
+		WindowStartState: options.Maximised,
 		AssetServer: &assetserver.Options{
 			Assets: frontend.Assets,
 		},
