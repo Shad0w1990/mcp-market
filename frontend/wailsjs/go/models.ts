@@ -2336,6 +2336,7 @@ export namespace desktop {
 	
 	export class FundamentalsSummary {
 	    symbol: string;
+	    is_demo_fixture?: boolean;
 	    report?: fundamentals.ParsedReport;
 	    asset_breakdown: fundamentals.AssetBreakdown;
 	    ratios: fundamentals.FinancialRatios;
@@ -2347,6 +2348,7 @@ export namespace desktop {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.symbol = source["symbol"];
+	        this.is_demo_fixture = source["is_demo_fixture"];
 	        this.report = this.convertValues(source["report"], fundamentals.ParsedReport);
 	        this.asset_breakdown = this.convertValues(source["asset_breakdown"], fundamentals.AssetBreakdown);
 	        this.ratios = this.convertValues(source["ratios"], fundamentals.FinancialRatios);
@@ -2515,6 +2517,8 @@ export namespace desktop {
 	export class WalkForwardResponse {
 	    result: research.WalkForwardResult;
 	    baselines: research.BaselineStrategyMeta[];
+	    is_simulated: boolean;
+	    data_source: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new WalkForwardResponse(source);
@@ -2524,6 +2528,8 @@ export namespace desktop {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.result = this.convertValues(source["result"], research.WalkForwardResult);
 	        this.baselines = this.convertValues(source["baselines"], research.BaselineStrategyMeta);
+	        this.is_simulated = source["is_simulated"];
+	        this.data_source = source["data_source"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -3660,6 +3666,8 @@ export namespace golden {
 	    top_ranked_permutations: OptimizationCandidate[];
 	    improvement_summary: string;
 	    regime_win_rates: Record<string, number>;
+	    is_simulated: boolean;
+	    data_source: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new DynamicOptimizationResult(source);
@@ -3676,6 +3684,8 @@ export namespace golden {
 	        this.top_ranked_permutations = this.convertValues(source["top_ranked_permutations"], OptimizationCandidate);
 	        this.improvement_summary = source["improvement_summary"];
 	        this.regime_win_rates = source["regime_win_rates"];
+	        this.is_simulated = source["is_simulated"];
+	        this.data_source = source["data_source"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -3867,6 +3877,8 @@ export namespace golden {
 	    benchmark_return_net: number;
 	    alpha_vs_benchmark: number;
 	    locked_queues_avoided: number;
+	    is_simulated: boolean;
+	    data_source: string;
 	    sessions: HistoricalDayResult[];
 	    statutory_disclaimer: string;
 	
@@ -3890,6 +3902,8 @@ export namespace golden {
 	        this.benchmark_return_net = source["benchmark_return_net"];
 	        this.alpha_vs_benchmark = source["alpha_vs_benchmark"];
 	        this.locked_queues_avoided = source["locked_queues_avoided"];
+	        this.is_simulated = source["is_simulated"];
+	        this.data_source = source["data_source"];
 	        this.sessions = this.convertValues(source["sessions"], HistoricalDayResult);
 	        this.statutory_disclaimer = source["statutory_disclaimer"];
 	    }
@@ -4447,6 +4461,8 @@ export namespace golden {
 	    optimal_metrics: OptimizationCandidate;
 	    top_parameter_sets: OptimizationCandidate[];
 	    regime_performance: Record<string, number>;
+	    is_simulated: boolean;
+	    data_source: string;
 	    statutory_disclaimer: string;
 	
 	    static createFrom(source: any = {}) {
@@ -4462,6 +4478,8 @@ export namespace golden {
 	        this.optimal_metrics = this.convertValues(source["optimal_metrics"], OptimizationCandidate);
 	        this.top_parameter_sets = this.convertValues(source["top_parameter_sets"], OptimizationCandidate);
 	        this.regime_performance = source["regime_performance"];
+	        this.is_simulated = source["is_simulated"];
+	        this.data_source = source["data_source"];
 	        this.statutory_disclaimer = source["statutory_disclaimer"];
 	    }
 	
@@ -4611,6 +4629,7 @@ export namespace ideaminer {
 	    id: string;
 	    name: string;
 	    url: string;
+	    fallback_urls?: string[];
 	    category: string;
 	    // Go type: time
 	    last_crawled: any;
@@ -4626,6 +4645,7 @@ export namespace ideaminer {
 	        this.id = source["id"];
 	        this.name = source["name"];
 	        this.url = source["url"];
+	        this.fallback_urls = source["fallback_urls"];
 	        this.category = source["category"];
 	        this.last_crawled = this.convertValues(source["last_crawled"], null);
 	        this.is_active = source["is_active"];
@@ -5096,6 +5116,7 @@ export namespace research {
 	    test_return: number;
 	    alpha_spread: number;
 	    alpha_return_spread: number;
+	    is_estimated: boolean;
 	
 	    static createFrom(source: any = {}) {
 	        return new BaselineStrategyMeta(source);
@@ -5111,6 +5132,7 @@ export namespace research {
 	        this.test_return = source["test_return"];
 	        this.alpha_spread = source["alpha_spread"];
 	        this.alpha_return_spread = source["alpha_return_spread"];
+	        this.is_estimated = source["is_estimated"];
 	    }
 	}
 	export class ResearchHypothesis {

@@ -130,6 +130,10 @@ export function GetWatchlists() {
   return window['go']['desktop']['Service']['GetWatchlists']();
 }
 
+export function IsResearchHypothesisApproved(arg1) {
+  return window['go']['desktop']['Service']['IsResearchHypothesisApproved'](arg1);
+}
+
 export function ListFeatures() {
   return window['go']['desktop']['Service']['ListFeatures']();
 }

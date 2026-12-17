@@ -78,6 +78,8 @@ export function GetWatchlistItems(arg1:string):Promise<contract.Response___mcp_m
 
 export function GetWatchlists():Promise<contract.Response___mcp_market_internal_desktop_Watchlist_>;
 
+export function IsResearchHypothesisApproved(arg1:string):Promise<boolean>;
+
 export function ListFeatures():Promise<contract.Response___mcp_market_internal_analysis_features_FeatureDef_>;
 
 export function ListFormulas():Promise<contract.Response___mcp_market_internal_analysis_formulalab_ManagedFormula_>;
