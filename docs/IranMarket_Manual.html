@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>دانشنامه و راهنمای جامع صفحات و ماژول‌های سامانه IranMarketMCP</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800;900&display=swap');
+
+  @page {
+    size: A4;
+    margin: 18mm 14mm 18mm 14mm;
+    @bottom-right {
+      content: "سامانه هوشمند IranMarketMCP ExpertApp";
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      font-size: 8pt;
+      color: #94a3b8;
+    }
+    @bottom-left {
+      content: counter(page);
+      font-family: 'Vazirmatn', Tahoma, sans-serif;
+      font-size: 8pt;
+      color: #94a3b8;
+      font-weight: bold;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  body {
+    font-family: 'Vazirmatn', 'Tahoma', 'Segoe UI', sans-serif;
+    direction: rtl;
+    color: #1e293b;
+    line-height: 1.85;
+    font-size: 10.5pt;
+    background: #ffffff;
+    margin: 0;
+    padding: 0;
+  }
+
+  /* Cover Page */
+  .cover-container {
+    page-break-after: always;
+    height: 100vh;
+    min-height: 270mm;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    background: linear-gradient(145deg, #090d16 0%, #0f172a 40%, #1e1b4b 75%, #172554 100%);
+    color: #ffffff;
+    padding: 30mm 20mm;
+    text-align: center;
+    border-radius: 4px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .cover-badge {
+    display: inline-block;
+    background: rgba(234, 179, 8, 0.15);
+    border: 1px solid #eab308;
+    color: #fef08a;
+    padding: 6px 18px;
+    border-radius: 20px;
+    font-size: 11pt;
+    font-weight: 600;
+    letter-spacing: 0.5px;
+    margin-bottom: 25px;
+  }
+
+  .cover-title {
+    font-size: 26pt;
+    font-weight: 900;
+    color: #ffffff;
+    line-height: 1.4;
+    margin: 0 0 15px 0;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+  }
+
+  .cover-subtitle {
+    font-size: 14pt;
+    font-weight: 500;
+    color: #93c5fd;
+    line-height: 1.6;
+    max-width: 600px;
+    margin: 0 auto 30px auto;
+  }
+
+  .cover-features-box {
+    background: rgba(255, 255, 255, 0.05);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 12px;
+    padding: 20px 25px;
+    max-width: 620px;
+    width: 100%;
+    text-align: right;
+    margin: 20px 0;
+  }
+
+  .cover-feature-item {
+    font-size: 10.5pt;
+    color: #e2e8f0;
+    margin: 10px 0;
+    display: flex;
+    align-items: center;
+  }
+
+  .cover-footer {
+    width: 100%;
+    border-top: 1px solid rgba(255, 255, 255, 0.15);
+    padding-top: 20px;
+    display: flex;
+    justify-content: space-between;
+    font-size: 10pt;
+    color: #94a3b8;
+  }
+
+  /* Content Headings */
+  h1.doc-title {
+    font-size: 20pt;
+    font-weight: 800;
+    color: #0f172a;
+    border-bottom: 3px solid #3b82f6;
+    padding-bottom: 12px;
+    margin-top: 20px;
+    margin-bottom: 20px;
+  }
+
+  h2.section-title {
+    font-size: 15pt;
+    font-weight: 800;
+    color: #1e3a8a;
+    background: #f0fdf4;
+    border-right: 5px solid #10b981;
+    padding: 10px 14px;
+    border-radius: 4px;
+    margin-top: 30px;
+    margin-bottom: 15px;
+    page-break-after: avoid;
+  }
+
+  h3.subsection-title {
+    font-size: 13pt;
+    font-weight: 700;
+    color: #0f172a;
+    background: #f8fafc;
+    border-right: 4px solid #3b82f6;
+    padding: 8px 12px;
+    border-radius: 4px;
+    margin-top: 24px;
+    margin-bottom: 12px;
+    page-break-after: avoid;
+  }
+
+  h4.minor-title {
+    font-size: 11pt;
+    font-weight: 700;
+    color: #334155;
+    margin-top: 16px;
+    margin-bottom: 8px;
+    page-break-after: avoid;
+  }
+
+  p {
+    margin: 8px 0;
+    text-align: justify;
+    line-height: 1.8;
+  }
+
+  /* Lists */
+  li.list-item {
+    list-style-type: square;
+    margin: 5px 22px 5px 0;
+    line-height: 1.75;
+  }
+
+  li.list-item-ordered {
+    margin: 5px 22px 5px 0;
+    line-height: 1.75;
+  }
+
+  /* Tables */
+  .table-wrapper {
+    width: 100%;
+    margin: 16px 0;
+    overflow-x: auto;
+    page-break-inside: avoid;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 9.5pt;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  th {
+    background: #0f172a;
+    color: #ffffff;
+    font-weight: 700;
+    padding: 10px 12px;
+    text-align: right;
+    border: 1px solid #1e293b;
+    font-size: 9.5pt;
+  }
+
+  td {
+    padding: 9px 12px;
+    border: 1px solid #e2e8f0;
+    text-align: right;
+  }
+
+  tr:nth-child(even) td {
+    background: #f8fafc;
+  }
+
+  /* Quotes and Callouts */
+  blockquote.callout-quote {
+    background: #eff6ff;
+    border-right: 4px solid #3b82f6;
+    color: #1e40af;
+    padding: 12px 16px;
+    margin: 14px 0;
+    border-radius: 4px;
+    font-weight: 500;
+    font-size: 10.5pt;
+  }
+
+  /* Code and Math */
+  code {
+    background: #f1f5f9;
+    color: #be185d;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 9.5pt;
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid #e2e8f0;
+    direction: ltr;
+    display: inline-block;
+  }
+
+  pre.code-block {
+    background: #0f172a;
+    color: #38bdf8;
+    font-family: 'Consolas', 'Courier New', monospace;
+    font-size: 9pt;
+    padding: 14px;
+    border-radius: 8px;
+    overflow-x: auto;
+    direction: ltr;
+    text-align: left;
+    margin: 14px 0;
+    page-break-inside: avoid;
+    border: 1px solid #1e293b;
+  }
+
+  pre.code-block code {
+    background: transparent;
+    color: inherit;
+    border: none;
+    padding: 0;
+  }
+
+  .math-block {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    padding: 10px;
+    margin: 12px 0;
+    text-align: center;
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    font-size: 11pt;
+    color: #0f172a;
+    page-break-inside: avoid;
+  }
+
+  .math-inline {
+    font-family: 'Cambria Math', 'Times New Roman', serif;
+    color: #0f172a;
+    font-weight: 600;
+  }
+
+  hr.divider {
+    border: none;
+    border-top: 1px dashed #cbd5e1;
+    margin: 22px 0;
+  }
+
+  .spacer {
+    height: 8px;
+  }
+
+  strong {
+    color: #0f172a;
+    font-weight: 700;
+  }
+
+  a {
+    color: #2563eb;
+    text-decoration: none;
+  }
+</style>
+</head>
+<body>
+
+<!-- Cover Page -->
+<div class="cover-container">
+  <div>
+    <div class="cover-badge">🏆 دانشنامه مرجع و سند جامع آموزشی</div>
+    <h1 class="cover-title">سامانه هوشمند IranMarketMCP</h1>
+    <div class="cover-subtitle">راهنمای تخصصی، تشریح مفهومی و کاربرد عملیاتی ۱۸ صفحه و ماژول تحلیلی بورس و فرابورس ایران</div>
+  </div>
+
+  <div class="cover-features-box">
+    <div class="cover-feature-item">✨ <strong>طراحی بر پایه معماری Zero-Cloud:</strong> امنیت ۱۰۰٪ و بدون وابستگی به کلود</div>
+    <div class="cover-feature-item">📊 <strong>فیلتر طلایی ۴ بعدی:</strong> غربالگری ورود پول هوشمند، تکنیکال، بنیاد و قابلیت نقدشوندگی</div>
+    <div class="cover-feature-item">⏳ <strong>موتور قطعی بک‌تست بورس تهران:</strong> شبیه‌سازی صف‌ها، کارمزد و دهک‌های ده‌گانه نقدشوندگی</div>
+    <div class="cover-feature-item">📑 <strong>تحلیل صورت‌های مالی کدال:</strong> امتیاز پیوتروسکی (۰ تا ۹)، ارزش گراهام و کیفیت سود</div>
+    <div class="cover-feature-item">🤖 <strong>دستیار هوشمند محلی (LM Studio):</strong> نگارش گزارش تفسیری مالی با راستی‌آزمایی ارقام</div>
+  </div>
+
+  <div class="cover-footer">
+    <div>نسخه نرم‌افزار: <strong>Version 1.0.0 Stable</strong></div>
+    <div>محیط اجرا: <strong>ویندوز ۱۱ (نسخه دسکتاپ و پرتابل)</strong></div>
+    <div>تاریخ انتشار: <strong>مهرماه ۱۴۰۵</strong></div>
+  </div>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+<h1 class="doc-title">دانشنامه و راهنمای جامع صفحات و ماژول‌های سامانه IranMarketMCP ExpertApp</h1>
+<blockquote class="callout-quote"><strong>راهنمای مرجع کاربری، کاربرد عملیاتی و تفسیر مفهومی ۱۸ ماژول و صفحه تخصصی نرم‌افزار</strong></blockquote>
+<blockquote class="callout-quote">*تاریخ نگارش و به‌روزرسانی: مهر ۱۴۰۵ (Version 1.0.0 Stable)*</blockquote>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h2 class="section-title">فهرست سرفصل‌ها و نقشه نرم‌افزار</h2>
+<div class="spacer"></div>
+<li class="list-item"><a href="#مقدمه-و-معماری-دو-سطحی-ناوبری">مقدمه و معماری دو سطحی ناوبری</a></li>
+<li class="list-item"><a href="#1-ماژول-دسترسی-ویژه-گزینش-طلایی-golden-picks">🏆 ماژول دسترسی ویژه: گزینش طلایی (Golden Picks)</a></li>
+<li class="list-item"><a href="#دسته‌بندی-۱-پایش-و-دیده‌بان-بازار">دسته‌بندی ۱: پایش و دیده‌بان بازار</a></li>
+<li class="list-item"><a href="#2-داشبورد-وضعیت-و-سلامت-سیستم-overview--health">۱. داشبورد وضعیت و سلامت سیستم (Overview &amp; Health)</a></li>
+<li class="list-item"><a href="#3-دیده‌بان‌های-چندگانه-watchlists">۲. دیده‌بان‌های چندگانه (Watchlists)</a></li>
+<li class="list-item"><a href="#4-شناسنامه-نماد-و-عمق-مظنه‌های-تابلوی-l2-symbol-detail--order-book">۳. شناسنامه نماد و عمق مظنه‌های تابلوی L2 (Symbol Detail &amp; Order Book)</a></li>
+<li class="list-item"><a href="#دسته‌بندی-۲-تحلیل-و-فیلترها">دسته‌بندی ۲: تحلیل و فیلترها</a></li>
+<li class="list-item"><a href="#5-فیلتر-و-رتبه‌بندی-پیشرفته-screener">۴. فیلتر و رتبه‌بندی پیشرفته (Screener)</a></li>
+<li class="list-item"><a href="#6-تحلیل-تکنیکال-و-رفتارشناسی-کندل‌ها-technical-analysis">۵. تحلیل تکنیکال و رفتارشناسی کندل‌ها (Technical Analysis)</a></li>
+<li class="list-item"><a href="#7-تحلیل-بنیادی-و-صورت‌های-مالی-کدال-codal-fundamentals---p6">۶. تحلیل بنیادی و صورت‌های مالی کدال (Codal Fundamentals - P6)</a></li>
+<li class="list-item"><a href="#8-پایش-اطلاعیه‌های-سامانه-کدال-codal-disclosures">۷. پایش اطلاعیه‌های سامانه کدال (Codal Disclosures)</a></li>
+<li class="list-item"><a href="#دسته‌بندی-۳-استراتژی-و-آزمایشگاه-پژوهش">دسته‌بندی ۳: استراتژی و آزمایشگاه پژوهش</a></li>
+<li class="list-item"><a href="#9-موتور-قطعی-بک‌تست-تاریخی-tse-backtest-engine">۸. موتور قطعی بک‌تست تاریخی (TSE Backtest Engine)</a></li>
+<li class="list-item"><a href="#10-آزمایشگاه-پژوهش-و-اعتبارسنجی-لغزشی-research-lab--walk-forward">۹. آزمایشگاه پژوهش و اعتبارسنجی لغزشی (Research Lab &amp; Walk-Forward)</a></li>
+<li class="list-item"><a href="#11-آزمایشگاه-فرمول‌های-کوانت-formula-lab---p4">۱۰. آزمایشگاه فرمول‌های کوانت (Formula Lab - P4)</a></li>
+<li class="list-item"><a href="#12-کتابخانه-متمرکز-ویژگی‌ها-feature-library---p5">۱۱. کتابخانه متمرکز ویژگی‌ها (Feature Library - P5)</a></li>
+<li class="list-item"><a href="#13-خودسنجی-و-ممیزی-انضباط-محاسباتی-self-verification---p1">۱۲. خودسنجی و ممیزی انضباط محاسباتی (Self-Verification - P1)</a></li>
+<li class="list-item"><a href="#دسته‌بندی-۴-هوش-مصنوعی-و-سیستم">دسته‌بندی ۴: هوش مصنوعی و سیستم</a></li>
+<li class="list-item"><a href="#14-دستیار-هوشمند-محلی-و-تفسیرگر-مالی-lm-studio-zero-cloud">۱۳. دستیار هوشمند محلی و تفسیرگر مالی (LM Studio Zero-Cloud)</a></li>
+<li class="list-item"><a href="#15-مانیتورینگ-متغیرهای-کلان-و-اقتصاد-پایه-macro-variables">۱۴. مانیتورینگ متغیرهای کلان و اقتصاد پایه (Macro Variables)</a></li>
+<li class="list-item"><a href="#16-ایده‌کاوی-هوشمند-و-امبدینگ-مالی-financial-idea-miner">۱۵. ایده‌کاوی هوشمند و امبدینگ مالی (Financial Idea Miner)</a></li>
+<li class="list-item"><a href="#17-مطالعه-شوک‌های-رویدادی-و-ریسک-ژئوپلیتیک-event-study--risk-flags">۱۶. مطالعه شوک‌های رویدادی و ریسک ژئوپلیتیک (Event Study &amp; Risk Flags)</a></li>
+<li class="list-item"><a href="#18-تنظیمات-کش‌ها-و-زیرساخت-سیستم-system-settings--logs">۱۷. تنظیمات، کش‌ها و زیرساخت سیستم (System Settings &amp; Logs)</a></li>
+<li class="list-item"><a href="#جمع‌بندی-و-راهنمای-گردش-کار-جامع-end-to-end-workflow">جمع‌بندی و راهنمای گردش کار جامع (End-to-End Workflow)</a></li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h2 class="section-title">مقدمه و معماری دو سطحی ناوبری</h2>
+<div class="spacer"></div>
+<p>سامانه <strong>IranMarketMCP ExpertApp</strong> به عنوان یک هاب تحلیلی محاسباتی، آفلاین-محور (Zero-Cloud) و بدون نشت زمانی طراحی شده است تا نیازهای تحلیل‌گران ارشد بازار سرمایه ایران (بورس و فرابورس) را در حوزه‌های داده‌کاوی تابلویی، صورت‌های مالی کدال، مدل‌سازی تکنیکال، شبیه‌سازی بک‌تست تاریخی و بهره‌گیری از هوش مصنوعی محلی برطرف سازد.</p>
+<div class="spacer"></div>
+<h3 class="subsection-title">ساختار چیدمان نوار ناوبری (2-Tier Navigation)</h3>
+<p>برای جلوگیری از شلوغی رابط کاربری و حذف کامل اسکرول‌های عمودی و افقی، رابط کاربری بر پایه ساختار ناوبری ۲ ردیفه پیاده‌سازی شده است:</p>
+<li class="list-item-ordered" value="1"><strong>ردیف بالایی (Category Bar):</strong> شامل ۴ دسته‌بندی کلان:</li>
+<li class="list-item"><code>پایش و دیده‌بان بازار</code> (Market Monitoring)</li>
+<li class="list-item"><code>تحلیل و فیلترها</code> (Analysis &amp; Screening)</li>
+<li class="list-item"><code>استراتژی و آزمایشگاه</code> (Quantitative Strategy Lab)</li>
+<li class="list-item"><code>هوش مصنوعی و سیستم</code> (AI &amp; System)</li>
+<li class="list-item"><strong>نشان ویژه طلایی (🏆 گزینش طلایی):</strong> یک دکمه شناور با برجستگی رنگ زرد طلایی که در هر کجای سامانه باشید، با یک کلیک شما را مستقیماً به خروجی نهایی سهم‌های برتر بازار هدایت می‌کند.</li>
+<li class="list-item-ordered" value="2"><strong>ردیف پایینی (Sub-Navigation Pills):</strong> تب‌های تخصصی هر دسته را به شکل دکمه‌های کپسولی فشرده (Pill Buttons) در معرض دید قرار می‌دهد.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h2 class="section-title">🏆 ۱. ماژول دسترسی ویژه: گزینش طلایی (Golden Picks)</h2>
+<div class="spacer"></div>
+<h3 class="subsection-title">۱. این صفحه چه کارهایی می‌کند؟</h3>
+<li class="list-item">کل یونیورس فعال بازار سرمایه (حدود ۷۰۰ نماد بورس و فرابورس) را در یک شبیه‌سازی بلادرنگ فیلتر و رتبه‌بندی می‌کند.</li>
+<li class="list-item">نمادهای غیرقابل معامله شامل نمادهای متوقف، مشمول فرآیند تعلیق، بازارهای پایه قرمز و زرد بی‌کیفیت و به‌ویژه <strong>نمادهای دارای صف خرید سنگین قفل‌شده</strong> را به صورت خودکار شناسایی و از گردونه رقابت حذف می‌کند.</li>
+<li class="list-item">با استفاده از یک موتور بهینه‌سازی ترکیبی ۴ عاملی، کلیه نمادهای واجد شرایط را نمره‌دهی کرده و <strong>«۵ سهم برتر طلایی بازار (Final Golden 5)»</strong> را به همراه کارت‌های تحلیلی، خلاصه وضعیت صنایع و بازارها استخراج می‌کند.</li>
+<li class="list-item">کارت تفصیلی هر سهم شامل امتیاز کل، تفکیک امتیاز هر یک از ۴ بعد، برچسب‌های کاتالیزور صعودی، احتمال پر شدن سفارش خرید (<code>Liquidity Fill Probability</code>) و چک‌لیست مدیریت ریسک را به نمایش می‌گذارد.</li>
+<div class="spacer"></div>
+<h3 class="subsection-title">۲. به چه دردی می‌خورد؟ (کاربرد عملیاتی و حل مسئله)</h3>
+<li class="list-item"><strong>حل معضل سهم‌های قفل در صف:</strong> بسیاری از فیلترهای بورسی سهم‌هایی را به عنوان سهم عالی معرفی می‌کنند که روزهاست صف خرید قفل دارند و هیچ سفارش جدیدی در آن‌ها پر نمی‌شود. این صفحه با فیلتر سرسخت قابلیت خرید (<code>Buyability Filter</code>) تضمین می‌کند سهم معرفی‌شده روان و نقدشونده است و در تابلوی معاملاتی قابل خرید است.</li>
+<li class="list-item"><strong>حل تله سهم‌های کم‌بنیاد:</strong> جلوی خرید سهم‌های حبابی و بی‌پشتوانه را با شرط‌های سخت‌گیرانه نسبت بدهی، حاشیه سود و سودآوری نقدی می‌گیرد.</li>
+<li class="list-item"><strong>تصمیم‌گیری در ۵ ثانیه:</strong> معامله‌گر در آغاز روز معاملاتی نیازی به زیر و رو کردن صدها سهم ندارد؛ با باز کردن این صفحه مستقیماً ۵ سهم با بالاترین همگرایی تکنیکال، ورود پول درشت و بنیاد مستحکم را دریافت می‌کند.</li>
+<div class="spacer"></div>
+<h3 class="subsection-title">۳. چه معنی می‌دهد؟ (اصطلاحات، فرمول‌ها و تفسیر اعداد)</h3>
+<li class="list-item"><strong>امتیاز کل (Composite Score از ۱۰۰):</strong> حاصل جمع وزنی ۴ بعد زیر است:</li>
+<p><div class="math-block" dir="ltr">\text{Composite Score} = 0.35 \times \text{SmartMoney} + 0.25 \times \text{Technical} + 0.20 \times \text{Fundamental} + 0.20 \times \text{Buyability}</div></p>
+<li class="list-item"><strong>امتیاز بالای ۸۵:</strong> سهم استثنایی با همگرایی کامل فاکتورها (High Conviction).</li>
+<li class="list-item"><strong>امتیاز ۷۰ تا ۸۴:</strong> سهم مطلوب با پتانسیل رشد بالا.</li>
+<li class="list-item"><strong>امتیاز زیر ۷۰:</strong> از لیست ۵ سهم برتر خارج می‌شود.</li>
+<li class="list-item"><strong>فاکتور پول هوشمند (Smart Money - ۳۵٪):</strong></li>
+<li class="list-item">بررسی قدرت خریدار حقیقی به فروشنده (<code>Buyer Power Ratio &gt;= 1.15</code>).</li>
+<li class="list-item">ورود پول حقیقی درشت نسبت به میانگین ۲۰ روزه (<code>Net Real Money Inflow</code>).</li>
+<li class="list-item">افزایش سرانه خرید خریداران حقیقی نسبت به فروشندگان.</li>
+<li class="list-item"><strong>فاکتور تکنیکال (Technical - ۲۵٪):</strong></li>
+<li class="list-item">قرارگیری RSI در محدوده چرخش صعودی (بین ۳۰ تا ۵۵) و بروز واگرایی مثبت (<code>Positive RSI Divergence</code>).</li>
+<li class="list-item">فاصله معقول قیمت از میانگین متحرک ۲۰ روزه و تثبیت بالای میانگین ۵۰ روزه.</li>
+<li class="list-item"><strong>فاکتور بنیادی (Fundamental - ۲۰٪):</strong></li>
+<li class="list-item">نسبت قیمت به درآمد برآوردی (<code>Forward P/E</code>) کمتر از میانه صنعت.</li>
+<li class="list-item">بازده حقوق صاحبان سهام (<code>ROE &gt; 18%</code>).</li>
+<li class="list-item">نسبت بدهی به دارایی (<code>Debt to Assets &lt; 0.60</code>).</li>
+<li class="list-item">سلامت ترازنامه و جریان نقد عملیاتی مثبت در کدال.</li>
+<li class="list-item"><strong>فاکتور قابلیت معامله (Buyability - ۲۰٪):</strong></li>
+<li class="list-item">سنجش نسبت صف خرید به حجم مبنا (<code>Queue to Base Volume</code>). اگر صف خرید بزرگ‌تر از ۲.۵ برابر حجم مبنا باشد، احتمال معامله نزدیک به صفر ارزیابی شده و سهم رد می‌شود.</li>
+<li class="list-item"><strong>احتمال معامله روان (Liquidity Fill Probability):</strong> تخمین احتمال پر شدن اردر ارسالی خریدار در دامنه نوسان روزانه (بالای ۹۰٪ ایده‌آل است).</li>
+<div class="spacer"></div>
+<h3 class="subsection-title">۴. دام‌ها و هشدارهای مهم تحلیلی</h3>
+<li class="list-item">سهم‌های طلایی سیگنال بدون قید و شرط خرید نیستند؛ همواره باید در محدوده حمایت و همراه با تعیین حد ضرر بر مبنای ATR معامله شوند.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h2 class="section-title">دسته‌بندی ۱: پایش و دیده‌بان بازار</h2>
+<div class="spacer"></div>
+<h3 class="subsection-title">۲. داشبورد وضعیت و سلامت سیستم (Overview &amp; Health)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">وضعیت برقراری ارتباط بین فرانت‌اند React و باینری سرویس‌دهنده محلی Go را بررسی و مانیتور می‌کند.</li>
+<li class="list-item">آمار منابع سخت‌افزاری مصرفی شامل تعداد Goroutineهای فعال و حجم حافظه رم اشغال‌شده (Heap Alloc) را نمایش می‌دهد.</li>
+<li class="list-item">مدت زمان پایداری و فعالیت پیوسته سرور بدون کرش (<code>Uptime</code>) را نشان می‌دهد.</li>
+<li class="list-item">مجهز به باکس جستجوی سراسری سریع نمادها با دریافت آنی مشخصات پایه از TSETMC است.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">اطمینان از آماده‌به‌کار بودن هسته پردازشی آفلاین سیستم و اطمینان از این‌که برنامه به شبکه کلود وابسته نیست (<code>Zero-Cloud Native</code>).</li>
+<li class="list-item">نقطه شروع برای معامله‌گر جهت بررسی سریع وضعیت سیستم و پرش مستقیم به نماد مدنظر.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>Heap Alloc:</strong> مقدار حافظه رم فعال که موتور تحلیلی Go برای کش کردن داده‌ها استفاده می‌کند (معمولاً بین ۲۰ تا ۸۰ مگابایت که نشان‌دهنده مصرف بسیار بهینه است).</li>
+<li class="list-item"><strong>Goroutines:</strong> نخ‌های سبک پردازش همزمان Go؛ نشان می‌دهد عملیات فیلتر بازار و ارتباطات بدون قفل شدن رابط کاربری به صورت موازی اجرا می‌شوند.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۳. دیده‌بان‌های چندگانه (Watchlists)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">امکان ایجاد بی‌نهایت دیده‌بان با نام‌های دلخواه (مثلاً «سبد بنیادی»، «نوسان‌گیری فلزات»، «صندوق‌های اهرمی»).</li>
+<li class="list-item">اضافه و حذف کردن نمادها به هر دیده‌بان با یک کلیک.</li>
+<li class="list-item">نمایش جدول پویای داده‌های زنده تابلویی: قیمت پایانی، آخرین قیمت، درصد تغییر روزانه، حجم معاملات، ارزش معاملات و تعداد دادوستدها.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">جلوگیری از اتلاف وقت در رصد تابلوی اصلی بورس. معامله‌گر پرتفوی یا سهم‌های تحت نظر خود را دسته‌بندی کرده و تغییرات لحظه‌ای آن‌ها را یکجا مقایسه می‌کند.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>قیمت آخرین معامله (Last Price):</strong> قیمتی که آخرین برگه سهم در همین ثانیه معامله شده است (نشان‌دهنده هیجان و تقاضای لحظه‌ای).</li>
+<li class="list-item"><strong>قیمت پایانی (Closing Price):</strong> میانگین موزون قیمت‌های معامله‌شده در طول روز به نسبت حجم مبنا (مبنای تعیین دامنه نوسان فردای سهم).</li>
+<li class="list-item"><strong>فاصله آخرین از پایانی:</strong> اگر قیمت آخرین معامله به طور محسوسی بالاتر از قیمت پایانی باشد (مثلاً آخرین +۴٪ و پایانی +۱٪)، نشانه تقاضای فزاینده و احتمال تشکیل صف خرید در دقایق پایانی یا روز بعد است.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۴. شناسنامه نماد و عمق مظنه‌های تابلوی L2 (Symbol Detail &amp; Order Book)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">نمایش شناسنامه حقوقی سهم: کد ۱۲ رقمی ISIN، نام کامل شرکت، بازار معاملاتی (بورس/فرابورس)، تابلوی معامله، گروه صنعت، تعداد سهام منتشرشده، درصد سهام شناور آزاد و ارزش بازار (<code>Market Cap</code>).</li>
+<li class="list-item"><strong>شبیه‌سازی عمق مظنه‌های بازار سطح ۲ (Level-2 Order Book):</strong> نمایش ۵ ردیف بهترین مظنه‌های قیمت، حجم و تعداد خریداران و فروشندگان به همراه نمایش بصری ستونی عمق دفترچه سفارشات.</li>
+<li class="list-item"><strong>آمار تفکیکی حقیقی و حقوقی:</strong> حجم خرید حقیقی، حجم خرید حقوقی، حجم فروش حقیقی، حجم فروش حقوقی، تعداد خریداران و فروشندگان.</li>
+<li class="list-item"><strong>محاسبه سرانه و برتری خریدار:</strong> محاسبه بلادرنگ سرانه خرید و فروش حقیقی و نسبت قدرت خریدار به فروشنده.</li>
+<li class="list-item">تاریخچه روزانه معاملات ۳۰ روز اخیر در قالب جدول زمانی مرتب‌شده.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">تشخیص اردرهای فیک و دستکاری تابلویی؛ معامله‌گر می‌فهمد آیا دیوارهای خرید و فروش واقعی هستند یا برای فریب اردرگذاری شده‌اند.</li>
+<li class="list-item">شفاف‌سازی ورود پول‌های میلیاردی توسط افراد دارای رانت اطلاعاتی (کدهای درشت حقیقی) در برابر کدهای خرد.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>سرانه خرید حقیقی (Real Buyer Per Capita):</strong></li>
+<p><div class="math-block" dir="ltr">\text{Buyer Per Capita} = \frac{\text{حجم خرید حقیقی} \times \text{قیمت پایانی}}{\text{تعداد خریداران حقیقی}}</div></p>
+<p>ارقام بالای ۵۰ میلیون تومان نشان‌دهنده ورود خریداران درشت و بالای ۱۵۰ میلیون تومان نشان‌دهنده ورود پول‌های هوشمند فوق‌سنگین است.</p>
+<li class="list-item"><strong>نسبت قدرت خریدار به فروشنده (Buyer Power Ratio):</strong></li>
+<p><div class="math-block" dir="ltr">\text{Buyer Power} = \frac{\text{سرانه خرید حقیقی}}{\text{سرانه فروش حقیقی}}</div></p>
+<li class="list-item"><strong>بزرگ‌تر از ۱.۵:</strong> برتری مطلق خریداران؛ جمع‌آوری سهم در سکوت.</li>
+<li class="list-item"><strong>بین ۰.۸ تا ۱.۲:</strong> توازن عرضه و تقاضا؛ بازار خنثی.</li>
+<li class="list-item"><strong>کمتر از ۰.۷:</strong> فروشندگان درشت در حال خالی کردن سهم روی خریداران خرد هستند.</li>
+<li class="list-item"><strong>حجم مبنا (Base Volume):</strong> حداقل تعداد سهمی که باید در طول روز معامله شود تا قیمت پایانی بتواند کل دامنه نوسان روزانه را پر کند. اگر حجم معاملات کمتر از حجم مبنا باشد، قیمت پایانی رشد حداکثری نخواهد داشت.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h2 class="section-title">دسته‌بندی ۲: تحلیل و فیلترها</h2>
+<div class="spacer"></div>
+<h3 class="subsection-title">۵. فیلتر و رتبه‌بندی پیشرفته (Screener)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">موتور غربالگری کل نمادهای بازار بر مبنای مجموعه‌ای از شرایط همزمان تکنیکال، تابلویی و بنیادی.</li>
+<li class="list-item">دارای <strong>۴ پریست هوشمند آماده (Pre-built Presets):</strong></li>
+<li class="list-item-ordered" value="1"><strong>ورود پول هوشمند (Smart Money Inflow):</strong> قدرت خریدار بالای ۱.۳ و ارزش معاملات بالای ۵۰ میلیارد ریال.</li>
+<li class="list-item-ordered" value="2"><strong>ارزش‌گذاری عمیق (Deep Value):</strong> P/E زیر ۶، حاشیه ایمنی بالا و بازده حقوق صاحبان سهام مثبت.</li>
+<li class="list-item-ordered" value="3"><strong>شکست مقاومتی با حجم مشکوک (Volume Breakout):</strong> حجم معامله بیش از ۳ برابر میانگین ماهانه در آستانه سقف قیمتی.</li>
+<li class="list-item-ordered" value="4"><strong>سهام نقدشونده با صف روان (High Liquidity):</strong> ارزش معاملات سنگین و صف خرید زیر ۱.۵ برابر حجم مبنا.</li>
+<li class="list-item">قابلیت تنظیم دستی شروط ورود (<code>Inclusion Criteria</code>) و شروط حذفی (<code>Exclusion Criteria</code>) با امکان مرتب‌سازی چندستونه جدول.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">به جای چک کردن تک‌به‌تک سهم‌ها، در ابتدای بازار با یک کلیک سهم‌هایی که رفتاری خارج از الگوی روزمره نشان داده‌اند را فیلتر کرده و استخراج می‌کند.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>حجم مشکوک (Unusual Volume Ratio):</strong> نسبت حجم روز جاری به میانگین حجم ۲۰ روز گذشته. نسبت‌های بالای ۲.۵ نشان‌دهنده دست‌به‌دست شدن عمده سهام یا آغاز یک روند حرکتی بزرگ است.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۶. تحلیل تکنیکال و رفتارشناسی کندل‌ها (Technical Analysis)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">محاسبه کاملاً مستقل و ریاضی اندیکاتورها و اسیلاتورها از تاریخچه قیمت بدون نیاز به وب‌سرویس‌های تردپارتی:</li>
+<li class="list-item"><strong>میانگین‌های متحرک:</strong> SMA 20, SMA 50, EMA 12, EMA 26.</li>
+<li class="list-item"><strong>شاخص قدرت نسبی (RSI 14):</strong> محاسبه مومنتوم و کشف واگرایی‌های مثبت و منفی.</li>
+<li class="list-item"><strong>مکدی (MACD 12, 26, 9):</strong> محاسبه خط مکدی، خط سیگنال و هیستوگرام مومنتوم.</li>
+<li class="list-item"><strong>باندهای بولینگر (Bollinger Bands 20, 2):</strong> باند بالایی، باند میانی، باند پایینی، و درصد پهنای باند (<code>Bandwidth</code>).</li>
+<li class="list-item"><strong>شاخص دامنه واقعی میانگین (ATR 14):</strong> سنجش نوسان‌پذیری ذاتی سهم بر حسب ریال.</li>
+<li class="list-item"><strong>آناتومی کندل استیک (Candle Anatomy):</strong> تفکیک میلی‌متری طول بدنه اصلی کندل (<code>Body</code>)، طول سایه بالایی (<code>Upper Shadow</code>)، طول سایه پایینی (<code>Lower Shadow</code>) و تشخیص الگوهای چکش (<code>Hammer</code>)، فرفره (<code>Spinning Top</code>) و دوجی (<code>Doji</code>).</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">تشخیص دقیق تایمینگ و نقطه ورود و خروج بهینه.</li>
+<li class="list-item">تعیین حد ضرر منطقی و علمی با استفاده از ATR به جای حد ضررهای درصدی تصادفی.</li>
+<li class="list-item">تشخیص بازگشت‌های قیمتی از طریق سایه‌های بلند تقاضا (Lower Shadow) در کف‌های حمایتی.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>RSI 14:</strong></li>
+<li class="list-item"><strong>زیر ۳۰:</strong> محدوده اشباع فروش (Oversold)؛ احتمال بازگشت صعودی بالاست.</li>
+<li class="list-item"><strong>بالای ۷۰:</strong> محدوده اشباع خرید (Overbought)؛ ریسک اصلاح و ذخیره سود.</li>
+<li class="list-item"><strong>واگرایی مثبت (Regular Bullish Divergence):</strong> قیمت کف پایین‌تر می‌سازد اما RSI کف بالاتری ثبت می‌کند؛ نشانه ضعف فروشندگان و آماده شدن برای پرواز قیمت.</li>
+<li class="list-item"><strong>Bandwidth در باندهای بولینگر:</strong> فشردگی شدید باندها (Bandwidth پایین) نشان‌دهنده آرامش قبل از طوفان است؛ هر زمان باندها به شدت فشرده شوند، به زودی یک جهش قیمتی پرقدرت رخ خواهد داد.</li>
+<li class="list-item"><strong>ATR (Average True Range):</strong> میانگین نوسان روزانه سهم بر حسب ریال. اگر سهمی ATR برابر با ۳۵۰ ریال دارد، قرار دادن حد ضرر در فاصله کمتر از ۳۵۰ ریال از نقطه ورود، موجب خروج تصادفی با نویز بازار خواهد شد. فرمول استاندارد حد ضرر:</li>
+<p><div class="math-block" dir="ltr">\text{Stop Loss} = \text{Entry Price} - (1.5 \times \text{ATR})</div></p>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۷. تحلیل بنیادی و صورت‌های مالی کدال (Codal Fundamentals - P6)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">دریافت و پارس خودکار صورت‌های مالی استاندارد از سامانه کدال (ترازنامه، صورت سود و زیان، صورت جریان وجوه نقد) با رعایت اصل عدم سوگیری زمانی (<code>Point-in-Time</code>).</li>
+<li class="list-item"><strong>محاسبه شاخص سلامت مالی پیوتروسکی (Piotroski F-Score):</strong> نمره‌دهی ۹ فاکتور بنیادی.</li>
+<li class="list-item"><strong>محاسبه ارزش ذاتی بنجامین گراهام (Benjamin Graham Fair Value):</strong> برآورد ارزش واقعی هر برگه سهم.</li>
+<li class="list-item"><strong>محاسبه حاشیه ایمنی (Margin of Safety):</strong> اختلاف درصدی قیمت روز با ارزش ذاتی.</li>
+<li class="list-item"><strong>سنجش کیفیت سود (Accrual Anomaly / Earnings Quality):</strong> مقایسه جریان نقد عملیاتی با سود خالص دفتری.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">تشخیص شرکت‌های با <strong>«سود کاغذی و بی‌کیفیت»</strong>؛ شرکت‌هایی که در گزارش‌ها سود شناسایی کرده‌اند اما پول نقد وارد شرکت نشده و سود آن‌ها حاصل تجدید ارزیابی یا فروش دارایی غیرعملیاتی بوده است.</li>
+<li class="list-item">خرید سهم‌های عمیقاً ارزنده با تخفیف‌های بزرگ نسبت به ارزش ذاتی جهت سرمایه‌گذاری میان‌مدت و بلندمدت.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>Piotroski F-Score (امتیاز بین ۰ تا ۹):</strong></li>
+<li class="list-item"><strong>امتیاز ۸ تا ۹:</strong> شرکت فوق‌العاده مستحکم با رشد پایدار، جریان نقد سالم و اهرم مالی رو به کاهش.</li>
+<li class="list-item"><strong>امتیاز ۵ تا ۷:</strong> شرکت با وضعیت مالی پایدار و متوسط.</li>
+<li class="list-item"><strong>امتیاز زیر ۴:</strong> شرکت در معرض بحران مالی یا تله ورشکستگی؛ پرهیز اکید از سرمایه‌گذاری سنگین.</li>
+<li class="list-item"><strong>ارزش ذاتی گراهام و حاشیه ایمنی (Margin of Safety):</strong></li>
+<p><div class="math-block" dir="ltr">\text{Margin of Safety} = \frac{\text{Graham Fair Value} - \text{Current Price}}{\text{Graham Fair Value}} \times 100</div></p>
+<p>اگر حاشیه ایمنی مثبت و بالای ۳۰٪ باشد، یعنی شما دارایی ۱۰۰ تومانی را به قیمت ۷۰ تومان یا ارزان‌تر می‌خرید.</p>
+<li class="list-item"><strong>کیفیت سود (CFO vs Net Income):</strong> اگر سود نقد حاصل از عملیات (CFO) بیشتر از سود خالص باشد، کیفیت سود عالی است. اگر سود دفتری بالا باشد اما CFO منفی باشد، شرکت دچار مطالبات وصول‌نشده سنگین یا انباشت موجودی کالا است.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۸. پایش اطلاعیه‌های سامانه کدال (Codal Disclosures)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">فید برخط و تجمیعی آخرین اطلاعیه‌های منتشرشده در سامانه کدال.</li>
+<li class="list-item">فیلتر بر اساس نماد شرکت و نوع اطلاعیه: افشای الف، افشای ب، صورت‌های مالی، گزارش فعالیت ماهانه، آگهی افزایش سرمایه، تصمیمات مجمع.</li>
+<li class="list-item">تفکیک وضعیت و نمایش پیوست‌ها و خلاصه‌های ساختاریافته اطلاعیه.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">اطلاع سریع از رخدادهای بنیادین شرکت (تغییر نرخ فروش محصولات در بورس کالا، افزایش نرخ ارز تسعیر، توقف‌های ناگهانی) قبل از این‌که اثر خود را روی تابلو تخلیه کنند.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>افشای اطلاعات بااهمیت - گروه الف:</strong> اثر سودآوری مستقیمی دارد که نماد متوقف شده و در روز معاملاتی بعد بدون محدودیت دامنه نوسان (با حراج ناپیوسته) بازگشایی می‌شود.</li>
+<li class="list-item"><strong>افشای اطلاعات بااهمیت - گروه ب:</strong> اهمیت متوسط دارد و نماد با دامنه نوسان محدود بازگشایی خواهد شد.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h2 class="section-title">دسته‌بندی ۳: استراتژی و آزمایشگاه پژوهش</h2>
+<div class="spacer"></div>
+<h3 class="subsection-title">۹. موتور قطعی بک‌تست تاریخی (TSE Backtest Engine)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">شبیه‌سازی قدم‌به‌قدم استراتژی‌های معاملاتی روی داده‌های تاریخی واقعی سهام بورس تهران.</li>
+<li class="list-item">پشتیبانی از استراتژی‌های گوناگون: استراتژی طلایی، تقاطع میانگین متحرک (SMA Crossover)، بازگشت از اشباع RSI، روند پول هوشمند.</li>
+<li class="list-item">شبیه‌سازی کامل ریزساختار بورس تهران (TSE Microstructure):</li>
+<li class="list-item">بدون نشت آینده (<code>Zero Lookahead Bias</code>): سیگنال در پایان روز معادل قیمت بسته شدن محاسبه شده و معامله در ابتدای روز بعد اجرا می‌شود.</li>
+<li class="list-item">لحاظ کارمزد واقعی خرید و فروش و مالیات قانونی معاملات.</li>
+<li class="list-item">لحاظ اسلیپیج و لغزش قیمتی اجرای سفارش.</li>
+<li class="list-item"><strong>گارد صف خرید و فروش:</strong> عدم اجرای معامله در صورت قفل بودن صف یا صف فروش سنگین.</li>
+<li class="list-item">انجماد معامله در روزهای بسته بودن نماد و بررسی حجم مبنا.</li>
+<li class="list-item">رسم منحنی رشد دارایی (<code>Equity Curve</code>) در مقایسه با شاخص بازار (<code>Benchmark</code>).</li>
+<li class="list-item">ارائه دفترچه تفصیلی تمامی معاملات انجام‌شده (<code>Trades Log</code>) با تاریخ ورود، خروج، قیمت، سود درصدی و دلیل خروج.</li>
+<li class="list-item"><strong>تحلیل عملکرد در دهک‌های ده‌گانه نقدشوندگی (Liquidity Deciles):</strong> سنجش توزیع سود در سطوح مختلف نقدینگی بازار.</li>
+<li class="list-item">تحلیل توزیع سود و بازده در تفکیک صنایع و بخش‌های مختلف.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">آزمودن ایده‌ها بدون سوختن سرمایه واقعی! معامله‌گر پیش از ورود پول متوجه می‌شود که استراتژی او در دوره‌های نزولی، رکودی و صعودی بازار چگونه عمل کرده و حداکثر چه افتی به حساب وارد می‌کند.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟ (اصطلاحات و معیارهای کلیدی)</h4>
+<li class="list-item"><strong>CAGR (نرخ رشد مرکب سالانه):</strong> میانگین بازده خالص سالانه استراتژی در صورتی که سودها مجدداً سرمایه‌گذاری شوند.</li>
+<li class="list-item"><strong>Sharpe Ratio (نسبت شارپ):</strong> نسبت بازده اضافی به ریسک نوسانات؛ شارپ بالای ۱ خوب، بالای ۱.۵ بسیار خوب و بالای ۲ عالی است.</li>
+<li class="list-item"><strong>Sortino Ratio (نسبت سورتینو):</strong> مشابه شارپ، اما فقط نوسانات منفی (ریسک نزولی) را جریمه می‌کند.</li>
+<li class="list-item"><strong>Max Drawdown (حداکثر افت سرمایه):</strong> بیشترین درصدی که حساب معاملاتی از قله تاریخی خود تا دره بعدی سقوط کرده است. اگر ماکسیمم دراودان سهمی -۳۰٪ باشد، یعنی معامله‌گر در بدترین حالت باید تحمل ۳۰٪ افت موقت سرمایه را داشته باشد.</li>
+<li class="list-item"><strong>Profit Factor (فاکتور سود):</strong> حاصل تقسیم مجموع دلاری سودها بر مجموع دلاری زیان‌ها. مقادیر بالای ۱.۶ نشان‌دهنده سودآوری مستمر است.</li>
+<li class="list-item"><strong>دهک‌های ده‌گانه نقدشوندگی (Deciles):</strong></li>
+<p>کل سهام بر اساس ارزش معاملات روزانه به ۱۰ دهک آماری مساوی تقسیم می‌شوند؛ دهک ۱ کم‌معامله‌ترین و نقدناپذیرترین سهام، و دهک ۱۰ غول‌های نقدشوندگی بازار (مانند فولاد، فملی، شستا) هستند. اگر یک استراتژی تمام سود خود را در دهک ۱ به دست آورده باشد، سود آن «کاغذی و غیرقابل اجرا در دنیای واقعی» است، زیرا در عمل نمی‌توان در آن سهام سفارش سنگین پر کرد. اگر استراتژی در دهک‌های ۵ تا ۱۰ سودآور باشد، استراتژی واقعی و مقیاس‌پذیر است.</p>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۰. آزمایشگاه پژوهش و اعتبارسنجی لغزشی (Research Lab &amp; Walk-Forward)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">تقسیم تاریخچه زمانی داده‌ها به پنجره‌های غلتان متوالی (Rolling Windows):</li>
+<li class="list-item"><strong>داده‌های درون‌نمونه‌ای (In-Sample / Train):</strong> بهینه‌سازی پارامترهای استراتژی (مثلاً دوره بهینه RSI).</li>
+<li class="list-item"><strong>داده‌های برون‌نمونه‌ای (Out-of-Sample / Test):</strong> آزمودن پارامترهای بهینه‌شده روی داده‌های آینده که مدل تاکنون ندیده است.</li>
+<li class="list-item">پایش پیوسته شاخص <strong>فرسایش استراتژی (Strategy Drift Index)</strong> و افت نسبت شارپ.</li>
+<li class="list-item">رسم ماتریس حساسیت پارامترها برای تشخیص قله‌های تصادفی در بهینه‌سازی.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">خنثی کردن خطرناک‌ترین بیماری تحلیل کوانت یعنی <strong>«بیش‌برازش (Overfitting / Curve Fitting)»</strong>؛ وضعیتی که استراتژی گذشته را حفظ کرده اما به محض برخورد با بازار زنده آینده نابود می‌شود.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>Degradation Ratio (نسبت تنزل کارایی):</strong> اگر بازده استراتژی در داده‌های آزمون آینده نسبت به داده‌های گذشته بیش از ۳۵٪ افت کند، استراتژی مستعد فرسایش بوده و فاقد استحکام (Robustness) است.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۱. آزمایشگاه فرمول‌های کوانت (Formula Lab - P4)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">محیط ویرایشگر نوشتن عبارات ریاضی و منطقی سفارشی توسط کاربر با متغیرهای مالی.</li>
+<li class="list-item">مجهز به پارسر ایمن درخت نحو انتزاعی (<code>Safe AST Parser</code>) که جلوی اجرای اسکریپت‌های مخرب یا فرخوانی توابع غیرمجاز سیستمی را می‌گیرد.</li>
+<li class="list-item">پشتیبانی از چرخه عمر استاندارد فرمول‌ها: <code>Draft</code> (پیش‌نویس) ➔ <code>Candidate</code> (نامزد آزمون) ➔ <code>Evaluated</code> (ارزیابی‌شده آماری) ➔ <code>Approved</code> (تاییدشده و الحاق به اسکرینر).</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">پژوهشگر یا معامله‌گر کوانت می‌تواند فاکتورهای ترکیبی اختصاصی خود (مثلاً: <code>(RSI &lt; 40) &amp;&amp; (BuyerPower &gt; 1.5) &amp;&amp; (PE &lt; 7)</code>) را به صورت زنده بدون کدنویسی در هسته سیستم تعریف و اعتبارسنجی کند.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۲. کتابخانه متمرکز ویژگی‌ها (Feature Library - P5)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">بانک اطلاعاتی و دیکشنری متمرکز کلیه متغیرها، فاکتورها و فیچرهای طراحی‌شده در نرم‌افزار.</li>
+<li class="list-item">دسته‌بندی فاکتورها در ۴ حوزه:</li>
+<li class="list-item">فاکتورهای ریزساختار تابلویی (Microstructure)</li>
+<li class="list-item">فاکتورهای مومنتوم و تکنیکال (Technical Momentum)</li>
+<li class="list-item">فاکتورهای ارزش و بنیادین (Value &amp; Fundamental)</li>
+<li class="list-item">فاکتورهای روانشناسی و احساسات بازار (Behavioral Sentiment)</li>
+<li class="list-item">نمایش فرمول ریاضی، نیازمندی‌های داده‌ای، افق پیش‌بینی (<code>Forecast Horizon</code>) و ویژگی‌های ایستایی سری زمانی هر فاکتور.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">سند مرجع برای کوانت‌ها و تحلیل‌گران جهت شناخت رفتار ریاضی فاکتورها قبل از استفاده در مدل‌های ترکیبی یا استراتژی‌ها.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۳. خودسنجی و ممیزی انضباط محاسباتی (Self-Verification - P1)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">اجرای خودکار چک‌لیست تست‌های ممیزی یکپارچگی سیستم:</li>
+<li class="list-item"><strong>آزمون عدم نشت زمانی (Future Leakage Check):</strong> بررسی عدم استفاده از داده‌های آینده در محاسبات امروز.</li>
+<li class="list-item"><strong>آزمون سلامت داده‌ها:</strong> بررسی عدم وجود مقادیر نامعتبر <code>NaN</code>، <code>Infinity</code> یا تقسیم بر صفر.</li>
+<li class="list-item"><strong>آزمون تقارن زمانی ترازنامه‌ها (Point-in-Time Alignment):</strong> حصول اطمینان از این‌که صورت‌های مالی کدال تنها پس از تاریخ واقعی افشا وارد محاسبات قیمت شده‌اند.</li>
+<li class="list-item">نمایش نشان‌های سبز (Pass)، زرد (Warning) و قرمز (Fail) برای سلامت ماژول‌های محاسباتی.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">تضمین اعتبار علمی و محاسباتی؛ کاربر اطمینان حاصل می‌کند که هیچ نتیجه عجیب یا خطای پنهانی در محاسبات آماری وجود ندارد.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h2 class="section-title">دسته‌بندی ۴: هوش مصنوعی و سیستم</h2>
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۴. دستیار هوشمند محلی و تفسیرگر مالی (LM Studio Zero-Cloud)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">اتصال به مدل‌های زبانی متن‌باز قدرتمند نصب‌شده روی رایانه کاربر از طریق LM Studio (مدل‌هایی نظیر <code>Qwen 2.5</code> یا <code>DeepSeek-R1 Distill</code>).</li>
+<li class="list-item"><strong>تفکیک دوگانه مدل (Dual Model Architecture):</strong></li>
+<li class="list-item"><strong>مدل چت تحلیلی (Chat Model):</strong> متمرکز بر نگارش گزارش‌های تفسیری مالی و لحن حرفه‌ای زبان فارسی.</li>
+<li class="list-item"><strong>مدل پژوهشی (Research/Code Model):</strong> متمرکز بر تولید کد، بهینه‌سازی فرمول‌ها و استخراج الگوهای محاسباتی.</li>
+<li class="list-item"><strong>استخراج و جداسازی بخش استدلال مدل (<code>&lt;think&gt;</code> blocks):</strong> نمایش روند تفکر و استنتاج مدل در یک آکاردئون جمع‌شونده با چیدمان استاندارد چپ به راست (<code>LTR</code>).</li>
+<li class="list-item"><strong>فیلتر راستی‌آزمایی ارقام و کشف توهم (Hallucination Detector):</strong> مقایسه دقیق تک‌تک اعدادی که مدل در متن ذکر کرده با جدول داده‌های ورودی؛ در صورت عدم تطابق عدد با صورت‌های مالی، هشدار صادر می‌شود.</li>
+<li class="list-item"><strong>لایه پالایش و انطباق مقرراتی (Advisory Sanitizer):</strong> سانسور خودکار هرگونه جملات ترغیب به خرید و فروش غیرقانونی به منظور رعایت قوانین بورس.</li>
+<li class="list-item"><strong>حالت تمام‌صفحه پیشرفته (Fullscreen Mode):</strong> نمایش مجزای گزارش در نمای تمام‌صفحه بدون المان‌های مزاحم، همراه با دکمه کپی گزارش به کلیپ‌بورد و کنترل اندازه قلم (<code>عادی</code>، <code>بزرگ</code>، <code>خیلی بزرگ</code>) و کلید میانبر <code>Escape</code>.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">تولید گزارش تحلیلی عمیق و تفسیری از داده‌های ترازنامه و تابلوی سهم در کسری از ثانیه؛ بدون نیاز به اینترنت، بدون هیچ‌گونه هزینه اشتراک و با حفظ ۱۰۰٪ محرمانگی داده‌ها (<code>Zero-Cloud</code>).</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۳. چه معنی می‌دهد؟</h4>
+<li class="list-item"><strong>Temperature (دما):</strong> درجه تصادفی‌بودن پاسخ مدل؛ در تحلیل‌های مالی روی مقدار ۰.۲ تنظیم می‌شود تا مدل کاملاً دقیق، وفادار به ارقام و بدون خیال‌پردازی پاسخ دهد.</li>
+<li class="list-item"><strong>Zero-Cloud:</strong> هیچ کلمه‌ای از تحلیل‌های شما به سرورهای خارجی ارسال نمی‌شود و کلیه فرآیندها روی کارت گرافیک یا پردازنده سیستم شما پردازش می‌گردد.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۵. مانیتورینگ متغیرهای کلان و اقتصاد پایه (Macro Variables)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">پایش سری‌های زمانی شاخص‌های اقتصاد کلان موثر بر بازار سهام:</li>
+<li class="list-item">نرخ بهره بین‌بانکی و نرخ اوراق اخزا.</li>
+<li class="list-item">نرخ ارز (دلار بازار آزاد، حواله نیما، درهم امارات).</li>
+<li class="list-item">نرخ تورم نقطه به نقطه و انتظارات تورمی.</li>
+<li class="list-item">قیمت‌های جهانی کامودیتی‌ها (نفت برنت، مس، روی، فولاد و انس جهانی طلا).</li>
+<li class="list-item">نمایش ماتریس همبستگی متقابل (Correlation Matrix) بین متغیرهای کلان و شاخص کل بورس.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">تشخیص زودهنگام چرخش نقدینگی کلان؛ فهمیدن این‌که آیا شرایط پولی کشور به نفع ورود پول به بازار سهام است یا سیاست انقباضی بانک مرکزی پول‌ها را به سمت سپرده و اوراق سوق می‌دهد.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۶. ایده‌کاوی هوشمند و امبدینگ مالی (Financial Idea Miner)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">موتور تبدیل متون تحلیلی و گزارش‌های خبری به فرضیه‌های معاملاتی کمی.</li>
+<li class="list-item">استفاده از مدل‌های امبدینگ برداری متن‌باز محلی (<code>nomic-embed</code>).</li>
+<li class="list-item">آزمون شباهت معنایی برداری و دارای آزمون‌های <strong>کنترل مثبت (Positive Control)</strong> برای تشخیص مترادف‌های بورسی و <strong>کنترل منفی (Negative Control)</strong> جهت پس‌زدن جملات بی‌ارتباط با بازار مالی.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">استخراج اتوماتیک احساسات و ایده‌های نهفته در مقالات و تحلیل‌های بازار و ترجمه آن‌ها به فاکتورهای قابل بک‌تست.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۷. مطالعه شوک‌های رویدادی و ریسک ژئوپلیتیک (Event Study &amp; Risk Flags)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">اندازه‌گیری آماری اثر رویدادهای ناگهانی تاریخی (تنش‌های ژئوپلیتیک، شوک‌های نرخ ارز، تصمیمات بودجه‌ای مجلس) بر بازده سهام.</li>
+<li class="list-item">تعریف پنجره رویداد (<code>Event Window</code>) از چند روز پیش از واقعه تا چندین روز پس از آن.</li>
+<li class="list-item">محاسبه <strong>بازده غیرعادی انباشته (Cumulative Abnormal Return - CAR)</strong> نسبت به بازده مورد انتظار مدل بازار.</li>
+<li class="list-item">ایجاد نقشه آسیب‌پذیری صنایع مختلف در برابر شوک‌های ژئوپلیتیک.</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">آماده‌سازی طرح واکنش سریع مدیریت پرتفوی در زمان بحران‌ها؛ سرمایه‌گذار در دقایق اولیه شوک می‌داند کدام صنایع تاریخی مقاومت نشان داده‌اند و کدام گروه‌ها سریعاً باید فروخته شوند.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h3 class="subsection-title">۱۸. تنظیمات، کش‌ها و زیرساخت سیستم (System Settings &amp; Logs)</h3>
+<div class="spacer"></div>
+<h4 class="minor-title">۱. این صفحه چه کارهایی می‌کند؟</h4>
+<li class="list-item">مدیریت و پیکربندی پورت‌ها و آدرس‌های اتصال به LM Studio و سرویس‌های محلی.</li>
+<li class="list-item">مدیریت حافظه نهان محلی (کش دیتای TSETMC و کدال) با امکان پاک‌سازی انتخابی.</li>
+<li class="list-item">نمایش لاگ‌های سیستمی و اعتبارسنجی انطباق ساختار با قرارداد داده‌ای خروجی (Schema Version v1.0.0).</li>
+<div class="spacer"></div>
+<h4 class="minor-title">۲. به چه دردی می‌خورد؟</h4>
+<li class="list-item">خطایابی، پاک‌سازی داده‌های منقضی و تطبیق نرم‌افزار با سیستم‌های سخت‌افزاری و سیستم‌عامل‌های مختلف.</li>
+<div class="spacer"></div>
+<hr class="divider" />
+<div class="spacer"></div>
+<h2 class="section-title">جمع‌بندی و راهنمای گردش کار جامع (End-to-End Workflow)</h2>
+<div class="spacer"></div>
+<p>چرخه کامل استفاده حرفه‌ای از سامانه در یک روز کاری به شکل زیر است:</p>
+<div class="spacer"></div>
+<pre class="code-block" dir="ltr"><code class="lang-mermaid">flowchart TD
+    A["۱. شروع روز کاری: ماژول کلان و پایش سلامت"] --&gt; B["۲. گزینش طلایی (Golden Picks)"]
+    B --&gt; C["۳. ارزیابی عمیق در شناسنامه نماد و تابلوی L2"]
+    C --&gt; D["۴. تاییدیه ترازنامه و پیوتروسکی در Codal Fundamentals"]
+    D --&gt; E["۵. تفسیر جامع و بدون توهم با دستیار محلی LM Studio"]
+    E --&gt; F["۶. اعتبارسنجی استراتژی با موتور بک‌تست تاریخی"]
+    F --&gt; G["۷. ثبت در واچ‌لیست و اجرای سفارش کم‌ریسک"]</code></pre>
+<div class="spacer"></div>
+<p>این زنجیره علمی، تصمیم‌گیری احساسی و شایعه‌محور را از فرآیند سرمایه‌گذاری حذف کرده و انضباط کامل محاسباتی و کم‌ریسک را جایگزین می‌کند.</p>
+<div class="spacer"></div>
+</div>
+
+</body>
+</html>
