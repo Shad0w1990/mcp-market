@@ -1,13 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { HealthData } from '../types/envelope';
-import { fetchHealth } from '../services/wailsBridge';
+import { fetchHealth, clearCacheIPC } from '../services/wailsBridge';
 
 export const SettingsView: React.FC = () => {
   const [health, setHealth] = useState<HealthData | null>(null);
   const [loadingHealth, setLoadingHealth] = useState<boolean>(true);
   const [cacheCleared, setCacheCleared] = useState<boolean>(false);
-  const [tseRateLimit, setTseRateLimit] = useState<number>(3); // requests per second
-  const [crawlerDelayMs, setCrawlerDelayMs] = useState<number>(500);
+  const [clearingCache, setClearingCache] = useState<boolean>(false);
+  const [tseRateLimit, setTseRateLimit] = useState<number>(() => {
+    const saved = localStorage.getItem('tseRateLimit');
+    return saved ? Number(saved) : 3;
+  });
+  const [crawlerDelayMs, setCrawlerDelayMs] = useState<number>(() => {
+    const saved = localStorage.getItem('crawlerDelayMs');
+    return saved ? Number(saved) : 500;
+  });
 
   const loadDiagnostics = async () => {
     setLoadingHealth(true);
@@ -23,9 +30,27 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  const handleClearCache = () => {
-    setCacheCleared(true);
-    setTimeout(() => setCacheCleared(false), 3000);
+  const handleClearCache = async () => {
+    setClearingCache(true);
+    try {
+      await clearCacheIPC();
+      setCacheCleared(true);
+      setTimeout(() => setCacheCleared(false), 3000);
+    } catch (e) {
+      console.error('Failed to clear cache:', e);
+    } finally {
+      setClearingCache(false);
+    }
+  };
+
+  const updateRateLimit = (val: number) => {
+    setTseRateLimit(val);
+    localStorage.setItem('tseRateLimit', String(val));
+  };
+
+  const updateCrawlerDelay = (val: number) => {
+    setCrawlerDelayMs(val);
+    localStorage.setItem('crawlerDelayMs', String(val));
   };
 
   useEffect(() => {
@@ -144,7 +169,7 @@ export const SettingsView: React.FC = () => {
                   min={1}
                   max={5}
                   value={tseRateLimit}
-                  onChange={(e) => setTseRateLimit(Number(e.target.value))}
+                  onChange={(e) => updateRateLimit(Number(e.target.value))}
                   className="bg-slate-800 text-white rounded-lg px-3 py-1.5 text-xs border border-slate-700 w-24"
                 />
                 <span className="text-xs text-gray-400">درخواست بر ثانیه (پیش‌فرض: ۳)</span>
@@ -165,7 +190,7 @@ export const SettingsView: React.FC = () => {
                   max={3000}
                   step={100}
                   value={crawlerDelayMs}
-                  onChange={(e) => setCrawlerDelayMs(Number(e.target.value))}
+                  onChange={(e) => updateCrawlerDelay(Number(e.target.value))}
                   className="bg-slate-800 text-white rounded-lg px-3 py-1.5 text-xs border border-slate-700 w-24"
                 />
                 <span className="text-xs text-gray-400">میلی‌ثانیه (پیش‌فرض: ۵۰۰ms)</span>
@@ -194,9 +219,10 @@ export const SettingsView: React.FC = () => {
           </div>
           <button
             onClick={handleClearCache}
-            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-amber-300 border border-amber-800/60 rounded-xl text-xs font-bold transition whitespace-nowrap"
+            disabled={clearingCache}
+            className="px-4 py-2 bg-slate-800 hover:bg-slate-700 disabled:opacity-50 text-amber-300 border border-amber-800/60 rounded-xl text-xs font-bold transition whitespace-nowrap"
           >
-            {cacheCleared ? 'کش با موفقیت تخلیه شد ✓' : 'تخلیه حافظه کش 🗑️'}
+            {clearingCache ? 'در حال پاک‌سازی...' : cacheCleared ? 'کش با موفقیت تخلیه شد ✓' : 'تخلیه حافظه کش 🗑️'}
           </button>
         </div>
       </div>

@@ -69,7 +69,7 @@ export const SymbolDetailView: React.FC<SymbolDetailViewProps> = ({
   };
 
   const formatValue = (val?: number | null) => {
-    if (!val) return '-';
+    if (val === null || val === undefined) return '-';
     if (val >= 1e12) return `${(val / 1e12).toFixed(2)} همت`;
     if (val >= 1e9) return `${(val / 1e9).toFixed(1)} م.تومان`;
     return val.toLocaleString();

@@ -37,6 +37,18 @@ import {
   EmbeddingBenchmarkResult,
   EventStudyReport,
   RiskFlag,
+  GoldenConfig,
+  GoldenScreenResult,
+  GoldenBacktestRequest,
+  GoldenBacktestSummary,
+  GoldenOptimizationReport,
+  GoldenOptimizationRequest,
+  DynamicOptimizationResult,
+  MarketTrendSnapshot,
+  StockPsychologyMetrics,
+  TrendForecastResult,
+  ScoredGoldenSymbol,
+  PriceActionMetrics,
 } from '../types/envelope';
 
 // Type definition for Wails window runtime bindings
@@ -84,6 +96,16 @@ declare global {
           EvaluatePersianEmbeddings: () => Promise<EnvelopeResponse<EmbeddingBenchmarkResult>>;
           GetEventStudyReport: () => Promise<EnvelopeResponse<EventStudyReport>>;
           GetRiskFlags: () => Promise<EnvelopeResponse<RiskFlag[]>>;
+          RunGoldenScreener: (cfg: GoldenConfig) => Promise<EnvelopeResponse<GoldenScreenResult>>;
+          RunGoldenBacktest: (req: GoldenBacktestRequest) => Promise<EnvelopeResponse<GoldenBacktestSummary>>;
+          RunGoldenOptimization: () => Promise<EnvelopeResponse<GoldenOptimizationReport>>;
+          RunGoldenOptimizationOnDemand: (req: GoldenOptimizationRequest) => Promise<EnvelopeResponse<DynamicOptimizationResult>>;
+          GetMarketTrendAndCapitalFlight: () => Promise<EnvelopeResponse<MarketTrendSnapshot>>;
+          AnalyzeStockPsychology: (symbol: string) => Promise<EnvelopeResponse<StockPsychologyMetrics>>;
+          ForecastSymbolTrend: (symbol: string) => Promise<EnvelopeResponse<TrendForecastResult>>;
+          GetBottomReversalPicks: () => Promise<EnvelopeResponse<ScoredGoldenSymbol[]>>;
+          AnalyzePriceAction: (symbol: string) => Promise<EnvelopeResponse<PriceActionMetrics>>;
+          ClearCache: () => Promise<EnvelopeResponse<boolean>>;
         };
       };
     };
@@ -331,6 +353,7 @@ export async function fetchFundamentalsIPC(symbol: string): Promise<EnvelopeResp
     status: 'success',
     data: {
       symbol,
+      is_demo_fixture: true,
       asset_breakdown: {
         cash_and_equivalents_pct: 12.5,
         short_term_invest_pct: 8.0,
@@ -379,6 +402,11 @@ export async function fetchFundamentalsIPC(symbol: string): Promise<EnvelopeResp
       cache_age_seconds: 0,
     },
     warnings: [
+      {
+        code: 'DEV_MOCK_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: این گزارش نمونهٔ شبیه‌سازی‌شدهٔ فرانت‌اند است و دادهٔ زندهٔ کدال نیست.',
+        severity: 'warning',
+      },
       {
         code: 'UNADJUSTED_PRICE',
         message: 'ارزش دفتری و قیمت روز بدون اعمال تعدیلات شرکتی محاسبه شده است',
@@ -2055,6 +2083,8 @@ export async function runWalkForwardAnalysisIPC(
     schema_version: '1.0.0',
     status: 'success',
     data: {
+      is_simulated: true,
+      data_source: 'dev_mock',
       result: {
         hypothesis_id: req.hypothesis.id || 'hyp-sample-01',
         hypothesis_title: req.hypothesis.title || 'شکست حجم هوشمند و روندهای متحرک',
@@ -2160,6 +2190,11 @@ export async function runWalkForwardAnalysisIPC(
       units: {},
     },
     warnings: [
+      {
+        code: 'DEV_MOCK_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: نتایج Walk-Forward از داده‌های نمونهٔ فرانت‌اند است.',
+        severity: 'warning',
+      },
       {
         code: 'UNADJUSTED_PRICE',
         message: 'محاسبات بر اساس داده‌های خام بدون تعدیل شرکتی انجام شده‌اند',
@@ -2928,4 +2963,1185 @@ export async function fetchRiskFlagsIPC(): Promise<EnvelopeResponse<RiskFlag[]>>
   };
 }
 
+/**
+ * Executes Golden Two-Stage Screener with queue-lock detection and market categorization.
+ */
+export async function runGoldenScreenerIPC(
+  cfg: GoldenConfig
+): Promise<EnvelopeResponse<GoldenScreenResult>> {
+  if (window.go?.desktop?.Service?.RunGoldenScreener) {
+    return await window.go.desktop.Service.RunGoldenScreener(cfg);
+  }
 
+  // Vite dev fallback
+  const mockResult: GoldenScreenResult = {
+    evaluated_at: new Date().toISOString(),
+    total_universe_count: 18,
+    excluded_suspended: 0,
+    excluded_locked_queue: 1,
+    excluded_low_liquidity: 0,
+    excluded_institutional_dump: 0,
+    market_trend: {
+      timestamp: new Date().toISOString(),
+      regime: 'RANGE_BOUND',
+      retail_equities_net_flow: 450000000000,
+      fixed_income_net_flow: -157500000000,
+      capital_flight_ratio: -0.003,
+      capital_flight_severity: 'NONE',
+      total_market_trade_value: 48000000000000,
+      advance_decline_ratio: 1.35,
+      buy_to_sell_queue_ratio: 1.4,
+      analysis_summary: 'بازار در محدوده متعادل متمایل به تقاضای خرد در نمادهای بنیادی.',
+      weekend_risk_factor: 1.0,
+    },
+    statutory_disclaimer:
+      'کلیه محاسبات و گزینش‌های موتور طلایی (Golden Engine) کاملاً گذشته‌نگر، مبتنی بر فرمول‌های ریاضی دترمینستیک و ریزساختار عمق بازار بوده و به هیچ وجه سیگنال خرید قطعی، تضمین سود یا توصیه مالی محسوب نمی‌شوند.',
+    market_categories: {
+      بورس: {
+        market: 'بورس',
+        total_evaluated: 7,
+        eligible_count: 6,
+        top_5: [
+          {
+            rank: 1,
+            symbol: 'فولاد',
+            ins_code: '46348559193224090',
+            company_name: 'فولاد مبارکه اصفهان',
+            market: 'بورس',
+            market_board: 'تابلوی اصلی',
+            last_price: 5120,
+            price_change_pct: 2.4,
+            value: 765000000000,
+            composite_score: 0.945,
+            factors: {
+              smart_money_score: 0.95,
+              technical_score: 0.90,
+              fundamental_score: 0.95,
+              buyability_score: 1.0,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.65)',
+              'شاخص RSI در منطقه بهینه صعودی (46.5)',
+              'ارزش‌گذاری جذاب با نسبت P/E معقول (5.8)',
+              'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+            ],
+          },
+          {
+            rank: 2,
+            symbol: 'فملی',
+            ins_code: '35425587644337450',
+            company_name: 'ملی صنایع مس ایران',
+            market: 'بورس',
+            market_board: 'تابلوی اصلی',
+            last_price: 7400,
+            price_change_pct: 1.37,
+            value: 624750000000,
+            composite_score: 0.915,
+            factors: {
+              smart_money_score: 0.85,
+              technical_score: 0.90,
+              fundamental_score: 0.92,
+              buyability_score: 1.0,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.50)',
+              'شاخص RSI در منطقه بهینه صعودی (51.0)',
+              'بازده حقوق صاحبان سهام برجسته (32.0%)',
+              'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+            ],
+          },
+          {
+            rank: 3,
+            symbol: 'وبملت',
+            ins_code: '7745894403636165',
+            company_name: 'بانک ملت',
+            market: 'بورس',
+            market_board: 'تابلوی اصلی',
+            last_price: 2650,
+            price_change_pct: 1.92,
+            value: 556500000000,
+            composite_score: 0.895,
+            factors: {
+              smart_money_score: 0.90,
+              technical_score: 0.85,
+              fundamental_score: 0.88,
+              buyability_score: 0.98,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.55)',
+              'شاخص RSI در منطقه بهینه صعودی (49.0)',
+              'ارزش‌گذاری جذاب با نسبت P/E معقول (4.2)',
+              'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+            ],
+          },
+          {
+            rank: 4,
+            symbol: 'شستا',
+            ins_code: '2400322364771558',
+            company_name: 'سرمایه‌گذاری تامین اجتماعی',
+            market: 'بورس',
+            market_board: 'تابلوی اصلی',
+            last_price: 1420,
+            price_change_pct: 2.16,
+            value: 454400000000,
+            composite_score: 0.865,
+            factors: {
+              smart_money_score: 0.82,
+              technical_score: 0.85,
+              fundamental_score: 0.85,
+              buyability_score: 0.95,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.42)',
+              'شاخص RSI در منطقه بهینه صعودی (44.0)',
+              'ارزش‌گذاری جذاب با نسبت P/E معقول (5.2)',
+            ],
+          },
+          {
+            rank: 5,
+            symbol: 'شپنا',
+            ins_code: '49061528652317377',
+            company_name: 'پالایش نفت اصفهان',
+            market: 'بورس',
+            market_board: 'تابلوی اصلی',
+            last_price: 4850,
+            price_change_pct: 2.11,
+            value: 533500000000,
+            composite_score: 0.840,
+            factors: {
+              smart_money_score: 0.78,
+              technical_score: 0.82,
+              fundamental_score: 0.85,
+              buyability_score: 0.95,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.35)',
+              'شاخص RSI در منطقه بهینه صعودی (45.0)',
+              'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+            ],
+          },
+        ],
+      },
+      فرابورس: {
+        market: 'فرابورس',
+        total_evaluated: 6,
+        eligible_count: 6,
+        top_5: [
+          {
+            rank: 1,
+            symbol: 'آریا',
+            ins_code: '64724838612509172',
+            company_name: 'پلیمر آریا ساسول',
+            market: 'فرابورس',
+            market_board: 'بازار اول فرابورس',
+            last_price: 62500,
+            price_change_pct: 2.46,
+            value: 750000000000,
+            composite_score: 0.930,
+            factors: {
+              smart_money_score: 0.92,
+              technical_score: 0.90,
+              fundamental_score: 0.95,
+              buyability_score: 0.98,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.60)',
+              'شاخص RSI در منطقه بهینه صعودی (48.0)',
+              'ارزش‌گذاری جذاب با نسبت P/E معقول (5.9)',
+              'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+            ],
+          },
+          {
+            rank: 2,
+            symbol: 'زاگرس',
+            ins_code: '21398863677329596',
+            company_name: 'پتروشیمی زاگرس',
+            market: 'فرابورس',
+            market_board: 'بازار اول فرابورس',
+            last_price: 85200,
+            price_change_pct: 2.04,
+            value: 639000000000,
+            composite_score: 0.890,
+            factors: {
+              smart_money_score: 0.85,
+              technical_score: 0.88,
+              fundamental_score: 0.88,
+              buyability_score: 0.98,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.48)',
+              'شاخص RSI در منطقه بهینه صعودی (52.0)',
+              'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+            ],
+          },
+          {
+            rank: 3,
+            symbol: 'هرمز',
+            ins_code: '38920953682977508',
+            company_name: 'فولاد هرمزگان جنوب',
+            market: 'فرابورس',
+            market_board: 'بازار اول فرابورس',
+            last_price: 3250,
+            price_change_pct: 2.20,
+            value: 146250000000,
+            composite_score: 0.850,
+            factors: {
+              smart_money_score: 0.80,
+              technical_score: 0.85,
+              fundamental_score: 0.85,
+              buyability_score: 0.92,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.38)',
+              'شاخص RSI در منطقه بهینه صعودی (45.0)',
+            ],
+          },
+          {
+            rank: 4,
+            symbol: 'فجهان',
+            ins_code: '43764836712398514',
+            company_name: 'مجتمع جهان فولاد سیرجان',
+            market: 'فرابورس',
+            market_board: 'بازار اول فرابورس',
+            last_price: 4150,
+            price_change_pct: 2.47,
+            value: 157700000000,
+            composite_score: 0.825,
+            factors: {
+              smart_money_score: 0.78,
+              technical_score: 0.82,
+              fundamental_score: 0.85,
+              buyability_score: 0.90,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.32)',
+              'شاخص RSI در منطقه بهینه صعودی (43.5)',
+            ],
+          },
+          {
+            rank: 5,
+            symbol: 'صبا',
+            ins_code: '51239847192837461',
+            company_name: 'گروه مالی صبا تامین',
+            market: 'فرابورس',
+            market_board: 'بازار اول فرابورس',
+            last_price: 3850,
+            price_change_pct: 2.12,
+            value: 107800000000,
+            composite_score: 0.800,
+            factors: {
+              smart_money_score: 0.75,
+              technical_score: 0.80,
+              fundamental_score: 0.82,
+              buyability_score: 0.88,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.28)',
+              'شاخص RSI در منطقه بهینه صعودی (46.0)',
+            ],
+          },
+        ],
+      },
+      پایه: {
+        market: 'پایه',
+        total_evaluated: 6,
+        eligible_count: 6,
+        top_5: [
+          {
+            rank: 1,
+            symbol: 'کیسون',
+            ins_code: '48239847129481729',
+            company_name: 'شرکت کیسون',
+            market: 'پایه',
+            market_board: 'پایه زرد',
+            last_price: 2450,
+            price_change_pct: 2.94,
+            value: 85750000000,
+            composite_score: 0.865,
+            factors: {
+              smart_money_score: 0.85,
+              technical_score: 0.88,
+              fundamental_score: 0.82,
+              buyability_score: 0.92,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.45)',
+              'شاخص RSI در منطقه بهینه صعودی (49.0)',
+            ],
+          },
+          {
+            rank: 2,
+            symbol: 'لکما',
+            ins_code: '39281746281928471',
+            company_name: 'کارخانجات مخابراتی ایران',
+            market: 'پایه',
+            market_board: 'پایه زرد',
+            last_price: 1250,
+            price_change_pct: 2.46,
+            value: 52500000000,
+            composite_score: 0.815,
+            factors: {
+              smart_money_score: 0.80,
+              technical_score: 0.82,
+              fundamental_score: 0.78,
+              buyability_score: 0.88,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: [
+              'قدرت خریدار حقیقی چشمگیر (1.36)',
+              'شاخص RSI در منطقه بهینه صعودی (47.0)',
+            ],
+          },
+          {
+            rank: 3,
+            symbol: 'پسنتا',
+            ins_code: '18274619284719283',
+            company_name: 'صنعتی پیام',
+            market: 'پایه',
+            market_board: 'پایه نارنجی',
+            last_price: 3550,
+            price_change_pct: 2.90,
+            value: 49700000000,
+            composite_score: 0.785,
+            factors: {
+              smart_money_score: 0.76,
+              technical_score: 0.80,
+              fundamental_score: 0.75,
+              buyability_score: 0.85,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: ['قدرت خریدار حقیقی (1.30)'],
+          },
+          {
+            rank: 4,
+            symbol: 'حبندر',
+            ins_code: '59182736451928374',
+            company_name: 'دریایی و کشتیرانی خط دریابندر',
+            market: 'پایه',
+            market_board: 'پایه زرد',
+            last_price: 2850,
+            price_change_pct: 2.52,
+            value: 45600000000,
+            composite_score: 0.760,
+            factors: {
+              smart_money_score: 0.72,
+              technical_score: 0.78,
+              fundamental_score: 0.72,
+              buyability_score: 0.84,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: ['قدرت خریدار حقیقی (1.26)'],
+          },
+          {
+            rank: 5,
+            symbol: 'فنرژی',
+            ins_code: '82736451928374651',
+            company_name: 'گسترش انرژی نوین',
+            market: 'پایه',
+            market_board: 'پایه زرد',
+            last_price: 1950,
+            price_change_pct: 3.17,
+            value: 42900000000,
+            composite_score: 0.740,
+            factors: {
+              smart_money_score: 0.70,
+              technical_score: 0.75,
+              fundamental_score: 0.70,
+              buyability_score: 0.82,
+            },
+            buyability_status: 'READY_TO_BUY',
+            execution_prob: 0.95,
+            why_selected: ['قدرت خریدار حقیقی (1.22)'],
+          },
+        ],
+      },
+    },
+    final_golden_5: [
+      {
+        rank: 1,
+        symbol: 'فولاد',
+        ins_code: '46348559193224090',
+        company_name: 'فولاد مبارکه اصفهان',
+        market: 'بورس',
+        market_board: 'تابلوی اصلی',
+        last_price: 5120,
+        price_change_pct: 2.4,
+        value: 765000000000,
+        composite_score: 0.945,
+        factors: {
+          smart_money_score: 0.95,
+          technical_score: 0.90,
+          fundamental_score: 0.95,
+          buyability_score: 1.0,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        why_selected: [
+          'قدرت خریدار حقیقی چشمگیر (1.65)',
+          'شاخص RSI در منطقه بهینه صعودی (46.5)',
+          'ارزش‌گذاری جذاب با نسبت P/E معقول (5.8)',
+          'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+        ],
+      },
+      {
+        rank: 2,
+        symbol: 'آریا',
+        ins_code: '64724838612509172',
+        company_name: 'پلیمر آریا ساسول',
+        market: 'فرابورس',
+        market_board: 'بازار اول فرابورس',
+        last_price: 62500,
+        price_change_pct: 2.46,
+        value: 750000000000,
+        composite_score: 0.930,
+        factors: {
+          smart_money_score: 0.92,
+          technical_score: 0.90,
+          fundamental_score: 0.95,
+          buyability_score: 0.98,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        why_selected: [
+          'قدرت خریدار حقیقی چشمگیر (1.60)',
+          'شاخص RSI در منطقه بهینه صعودی (48.0)',
+          'ارزش‌گذاری جذاب با نسبت P/E معقول (5.9)',
+          'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+        ],
+      },
+      {
+        rank: 3,
+        symbol: 'فملی',
+        ins_code: '35425587644337450',
+        company_name: 'ملی صنایع مس ایران',
+        market: 'بورس',
+        market_board: 'تابلوی اصلی',
+        last_price: 7400,
+        price_change_pct: 1.37,
+        value: 624750000000,
+        composite_score: 0.915,
+        factors: {
+          smart_money_score: 0.85,
+          technical_score: 0.90,
+          fundamental_score: 0.92,
+          buyability_score: 1.0,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        why_selected: [
+          'قدرت خریدار حقیقی چشمگیر (1.50)',
+          'شاخص RSI در منطقه بهینه صعودی (51.0)',
+          'بازده حقوق صاحبان سهام برجسته (32.0%)',
+          'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+        ],
+      },
+      {
+        rank: 4,
+        symbol: 'وبملت',
+        ins_code: '7745894403636165',
+        company_name: 'بانک ملت',
+        market: 'بورس',
+        market_board: 'تابلوی اصلی',
+        last_price: 2650,
+        price_change_pct: 1.92,
+        value: 556500000000,
+        composite_score: 0.895,
+        factors: {
+          smart_money_score: 0.90,
+          technical_score: 0.85,
+          fundamental_score: 0.88,
+          buyability_score: 0.98,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        why_selected: [
+          'قدرت خریدار حقیقی چشمگیر (1.55)',
+          'شاخص RSI در منطقه بهینه صعودی (49.0)',
+          'ارزش‌گذاری جذاب با نسبت P/E معقول (4.2)',
+          'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+        ],
+      },
+      {
+        rank: 5,
+        symbol: 'زاگرس',
+        ins_code: '21398863677329596',
+        company_name: 'پتروشیمی زاگرس',
+        market: 'فرابورس',
+        market_board: 'بازار اول فرابورس',
+        last_price: 85200,
+        price_change_pct: 2.04,
+        value: 639000000000,
+        composite_score: 0.890,
+        factors: {
+          smart_money_score: 0.85,
+          technical_score: 0.88,
+          fundamental_score: 0.88,
+          buyability_score: 0.98,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        why_selected: [
+          'قدرت خریدار حقیقی چشمگیر (1.48)',
+          'شاخص RSI در منطقه بهینه صعودی (52.0)',
+          'تراکنش‌پذیری و روان بودن عمق معاملات بدون قفل صف',
+        ],
+      },
+    ],
+    bottom_reversal_picks: [
+      {
+        rank: 1,
+        symbol: 'وبملت',
+        ins_code: '7745894403634281',
+        company_name: 'بانک ملت',
+        market: 'بورس',
+        market_board: 'تابلوی اصلی',
+        last_price: 2650,
+        price_change_pct: 1.15,
+        value: 412000000000,
+        composite_score: 0.880,
+        factors: {
+          smart_money_score: 0.88,
+          technical_score: 0.85,
+          fundamental_score: 0.92,
+          buyability_score: 0.95,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        margin_of_safety: 52.0,
+        intrinsic_value: 4028,
+        piotroski_score: 7,
+        bottom_reversal: {
+          estimated_correction_pct: -31.5,
+          volume_dry_up_ratio: 0.38,
+          buyer_power_at_dip: 1.55,
+          rsi_slope_positive: true,
+          exhaustion_stage: 'ACCUMULATION_FLOOR',
+          reversal_confidence_score: 82.0,
+          reversal_catalysts: ['خشک شدن حجم عرضه فروشندگان', 'واگرایی مثبت RSI در کف حمایتی', 'ورود سنگین کدهای درشت حقیقی'],
+        },
+        price_action: {
+          price_action_score: 0.65,
+          primary_pattern: 'STOPPING_VOLUME',
+          market_structure: 'BULLISH_CHOCH',
+          lower_wick_ratio_pct: 48.0,
+          is_stopping_volume: true,
+        },
+        why_selected: [
+          'پایان اصلاح نزولی و ورود به فاز انباشت در کف (Accumulation Floor)',
+          'حاشیه امنیت بنیادی فوق‌العاده ۵۲٪ نسبت به ارزش ذاتی',
+          'سرانه خریدار حقیقی ۱.۵۵ برابر فروشندگان در کف قیمت',
+        ],
+      },
+      {
+        rank: 2,
+        symbol: 'شپنا',
+        ins_code: '49061528652317377',
+        company_name: 'پالایش نفت اصفهان',
+        market: 'بورس',
+        market_board: 'تابلوی اصلی',
+        last_price: 4850,
+        price_change_pct: 0.85,
+        value: 385000000000,
+        composite_score: 0.860,
+        factors: {
+          smart_money_score: 0.84,
+          technical_score: 0.82,
+          fundamental_score: 0.90,
+          buyability_score: 0.95,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        margin_of_safety: 40.9,
+        intrinsic_value: 6833,
+        piotroski_score: 8,
+        bottom_reversal: {
+          estimated_correction_pct: -27.8,
+          volume_dry_up_ratio: 0.42,
+          buyer_power_at_dip: 1.35,
+          rsi_slope_positive: true,
+          exhaustion_stage: 'ACCUMULATION_FLOOR',
+          reversal_confidence_score: 82.0,
+          reversal_catalysts: ['کف‌سازی در محدوده حمایتی معتبر', 'برخورد به باند پایینی بولینگر', 'افزایش سرانه خریداران'],
+        },
+        price_action: {
+          price_action_score: 0.65,
+          primary_pattern: 'STOPPING_VOLUME',
+          market_structure: 'CONSOLIDATION',
+          lower_wick_ratio_pct: 44.0,
+          is_stopping_volume: true,
+        },
+        why_selected: [
+          'فرسودگی فشار فروشندگان پالایشی و واگرایی مثبت مومنتوم',
+          'حاشیه امنیت بنیادی ۴۰.۹٪ با نسبت P/E بسیار جذاب',
+        ],
+      },
+      {
+        rank: 3,
+        symbol: 'هرمز',
+        ins_code: '38920953682977508',
+        company_name: 'فولاد هرمزگان جنوب',
+        market: 'فرابورس',
+        market_board: 'بازار اول فرابورس',
+        last_price: 3250,
+        price_change_pct: 1.20,
+        value: 295000000000,
+        composite_score: 0.845,
+        factors: {
+          smart_money_score: 0.82,
+          technical_score: 0.80,
+          fundamental_score: 0.88,
+          buyability_score: 0.92,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        margin_of_safety: 39.5,
+        intrinsic_value: 4533,
+        piotroski_score: 7,
+        bottom_reversal: {
+          estimated_correction_pct: -29.2,
+          volume_dry_up_ratio: 0.35,
+          buyer_power_at_dip: 1.38,
+          rsi_slope_positive: true,
+          exhaustion_stage: 'ACCUMULATION_FLOOR',
+          reversal_confidence_score: 82.0,
+          reversal_catalysts: ['خشک شدن کامل حجم فروش در کف', 'بازگشت RSI از زیر ۳۰'],
+        },
+        price_action: {
+          price_action_score: 0.65,
+          primary_pattern: 'STOPPING_VOLUME',
+          market_structure: 'CONSOLIDATION',
+          lower_wick_ratio_pct: 42.0,
+          is_stopping_volume: true,
+        },
+        why_selected: [
+          'تکمیل ۵ موج اصلاحی الیوت و توقف ریزش در محدوده تراکمی',
+          'حاشیه امنیت ۳۹.۵٪ با پتانسیل جهش سودآوری',
+        ],
+      },
+      {
+        rank: 4,
+        symbol: 'وتجارت',
+        ins_code: '4392817491823746',
+        company_name: 'بانک تجارت',
+        market: 'بورس',
+        market_board: 'تابلوی اصلی',
+        last_price: 1520,
+        price_change_pct: 0.90,
+        value: 340000000000,
+        composite_score: 0.835,
+        factors: {
+          smart_money_score: 0.85,
+          technical_score: 0.78,
+          fundamental_score: 0.86,
+          buyability_score: 0.96,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        margin_of_safety: 35.7,
+        intrinsic_value: 2062,
+        piotroski_score: 6,
+        bottom_reversal: {
+          estimated_correction_pct: -33.0,
+          volume_dry_up_ratio: 0.40,
+          buyer_power_at_dip: 1.48,
+          rsi_slope_positive: true,
+          exhaustion_stage: 'ACCUMULATION_FLOOR',
+          reversal_confidence_score: 82.0,
+          reversal_catalysts: ['انباشت سنگین حقوقی و خریداران حقیقی درشت در کف ۱,۵۰۰ ریال'],
+        },
+        price_action: {
+          price_action_score: 0.65,
+          primary_pattern: 'STOPPING_VOLUME',
+          market_structure: 'BULLISH_BOS',
+          lower_wick_ratio_pct: 45.0,
+          is_stopping_volume: true,
+        },
+        why_selected: [
+          'تثبیت بر روی حمایت روانی و سرانه خریدار ۱.۴۸',
+          'ارزندگی فاندامنتال با ۳۵.۷٪ تخفیف نسبت به ارزش دفتری',
+        ],
+      },
+      {
+        rank: 5,
+        symbol: 'فملی',
+        ins_code: '35425587644337450',
+        company_name: 'ملی صنایع مس ایران',
+        market: 'بورس',
+        market_board: 'تابلوی اصلی',
+        last_price: 7400,
+        price_change_pct: 0.68,
+        value: 580000000000,
+        composite_score: 0.830,
+        factors: {
+          smart_money_score: 0.82,
+          technical_score: 0.80,
+          fundamental_score: 0.92,
+          buyability_score: 0.98,
+        },
+        buyability_status: 'READY_TO_BUY',
+        execution_prob: 0.95,
+        margin_of_safety: 28.2,
+        intrinsic_value: 9487,
+        piotroski_score: 8,
+        bottom_reversal: {
+          estimated_correction_pct: -24.5,
+          volume_dry_up_ratio: 0.45,
+          buyer_power_at_dip: 1.50,
+          rsi_slope_positive: true,
+          exhaustion_stage: 'ACCUMULATION_FLOOR',
+          reversal_confidence_score: 81.0,
+          reversal_catalysts: ['رشد قیمت‌های جهانی مس همزمان با کف‌سازی تکنیکال', 'ورود پول هوشمند با سرانه ۱.۵۰'],
+        },
+        price_action: {
+          price_action_score: 0.65,
+          primary_pattern: 'STOPPING_VOLUME',
+          market_structure: 'CONSOLIDATION',
+          lower_wick_ratio_pct: 40.0,
+          is_stopping_volume: true,
+        },
+        why_selected: [
+          'بنیاد عالی با حاشیه سود بالا و توقف کامل روند نزولی',
+          'برتری خریداران حقیقی درشت در معاملات خرد',
+        ],
+      },
+    ],
+  };
+
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: mockResult,
+    meta: {
+      source: 'golden_engine',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings: [
+      {
+        code: 'DEV_MOCK_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: خروجی غربالگر طلایی دادهٔ نمونهٔ فرانت‌اند است.',
+        severity: 'warning',
+      },
+      {
+        code: 'DESCRIPTIVE_ANALYTICAL_ONLY',
+        message: 'نتایج بر اساس مدل دترمینستیک و ریزساختار عمق بازار محاسبه شده و سیگنال قطعی مالی نیستند',
+        severity: 'info',
+      },
+    ],
+    error: null,
+  };
+}
+
+function goldenDevEnvelope<T>(
+  source: string,
+  data: T,
+  warnings: EnvelopeResponse<T>['warnings']
+): EnvelopeResponse<T> {
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data,
+    meta: {
+      source,
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings,
+    error: null,
+  };
+}
+
+export const DEFAULT_GOLDEN_CONFIG: GoldenConfig = {
+  min_trade_value: 20000000000,
+  min_buyer_power_ratio: 1.25,
+  exclude_locked_buy_queues: true,
+  max_allowed_queue_ratio: 2.2,
+  exclude_suspended: true,
+  exclude_hostile_institutional_dumps: true,
+  smart_money_weight: 0.2,
+  fundamental_weight: 0.2,
+  psychology_weight: 0.15,
+  forecast_weight: 0.15,
+  price_action_weight: 0.1,
+  technical_weight: 0.1,
+  buyability_weight: 0.1,
+};
+
+export async function runGoldenBacktestIPC(
+  req: GoldenBacktestRequest
+): Promise<EnvelopeResponse<GoldenBacktestSummary>> {
+  if (window.go?.desktop?.Service?.RunGoldenBacktest) {
+    return await window.go.desktop.Service.RunGoldenBacktest(req);
+  }
+  return goldenDevEnvelope(
+    'synthetic_golden_backtest',
+    {
+      lookback_sessions: req.lookback_days || 5,
+      total_picks_evaluated: 15,
+      fillable_picks_count: 13,
+      fillable_success_rate: 86.7,
+      win_rate_1d: 61.5,
+      win_rate_3d: 69.2,
+      win_rate_5d: 76.9,
+      average_net_return_1d: 0.95,
+      average_net_return_3d: 2.4,
+      average_net_return_5d: 4.1,
+      cumulative_return_net: 12.4,
+      benchmark_return_net: 4.8,
+      alpha_vs_benchmark: 7.6,
+      locked_queues_avoided: 4,
+      is_simulated: true,
+      data_source: 'dev_preview_mock',
+      sessions: [
+        {
+          date: '1403/10/01',
+          evaluated_count: 12,
+          excluded_locked_queue: 1,
+          day_benchmark_return: 0.8,
+          day_average_return: 2.3,
+          top_picks: [
+            {
+              symbol: 'فولاد',
+              company_name: 'فولاد مبارکه اصفهان',
+              market: 'بورس',
+              selection_date: '1403/10/01',
+              selection_price: 5000,
+              intrinsic_value: 6400,
+              margin_of_safety: 28.0,
+              is_fillable_next_day: true,
+              execution_price: 5030,
+              price_t1: 5110,
+              price_t3: 5250,
+              price_t5: 5380,
+              net_return_1d: 0.35,
+              net_return_3d: 3.1,
+              net_return_5d: 5.7,
+              is_win: true,
+            },
+          ],
+        },
+      ],
+      statutory_disclaimer: 'این خروجی مربوط به حالت پیش‌نمایش مرورگر با دادهٔ شبیه‌سازی‌شده است.',
+    },
+    [
+      {
+        code: 'SYNTHETIC_DEMO_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: بک‌تست موتور طلایی روی دادهٔ شبیه‌سازی‌شده اجرا شده است.',
+        severity: 'warning',
+      },
+    ]
+  );
+}
+
+export async function runGoldenOptimizationIPC(): Promise<EnvelopeResponse<GoldenOptimizationReport>> {
+  if (window.go?.desktop?.Service?.RunGoldenOptimization) {
+    return await window.go.desktop.Service.RunGoldenOptimization();
+  }
+  const optimalCfg: GoldenConfig = { ...DEFAULT_GOLDEN_CONFIG };
+  const baselineCfg: GoldenConfig = {
+    ...DEFAULT_GOLDEN_CONFIG,
+    min_buyer_power_ratio: 1.15,
+    max_allowed_queue_ratio: 2.5,
+    smart_money_weight: 0.35,
+    fundamental_weight: 0.2,
+    psychology_weight: 0,
+    forecast_weight: 0,
+    price_action_weight: 0,
+    technical_weight: 0.25,
+    buyability_weight: 0.2,
+  };
+  return goldenDevEnvelope(
+    'synthetic_golden_optimization',
+    {
+      total_windows_evaluated: 100,
+      historical_span_years: 2.0,
+      total_permutations: 12,
+      baseline_metrics: {
+        config: baselineCfg,
+        win_rate: 58.0,
+        average_net_return: 1.45,
+        profit_factor: 1.42,
+        sharpe_ratio: 1.18,
+        max_drawdown: 14.2,
+        fillable_success_rate: 84.0,
+        composite_score_rank: 64.5,
+      },
+      optimal_metrics: {
+        config: optimalCfg,
+        win_rate: 67.5,
+        average_net_return: 2.35,
+        profit_factor: 1.95,
+        sharpe_ratio: 1.74,
+        max_drawdown: 9.8,
+        fillable_success_rate: 91.2,
+        composite_score_rank: 82.1,
+      },
+      top_parameter_sets: [],
+      regime_performance: {
+        BULL: 76.0,
+        BEAR: 54.0,
+        RANGE: 66.0,
+        RESTRICTED: 62.0,
+      },
+      is_simulated: true,
+      data_source: 'dev_preview_mock',
+      statutory_disclaimer: 'این خروجی مربوط به حالت پیش‌نمایش مرورگر با دادهٔ شبیه‌سازی‌شده است.',
+    },
+    [
+      {
+        code: 'SYNTHETIC_DEMO_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: بهینه‌سازی ۱۰۰ پنجره روی سناریوهای شبیه‌سازی‌شده است.',
+        severity: 'warning',
+      },
+    ]
+  );
+}
+
+export async function runGoldenOptimizationOnDemandIPC(
+  req: GoldenOptimizationRequest
+): Promise<EnvelopeResponse<DynamicOptimizationResult>> {
+  if (window.go?.desktop?.Service?.RunGoldenOptimizationOnDemand) {
+    return await window.go.desktop.Service.RunGoldenOptimizationOnDemand(req);
+  }
+  const baseCfg = req.custom_initial_config || DEFAULT_GOLDEN_CONFIG;
+  return goldenDevEnvelope(
+    'synthetic_dynamic_optimization',
+    {
+      evaluated_at: new Date().toISOString(),
+      windows_tested: req.lookback_windows || 50,
+      objective_used: req.target_objective || 'max_sharpe',
+      applied_to_engine: req.auto_apply_to_engine,
+      baseline_metrics: {
+        config: baseCfg,
+        win_rate: 59.0,
+        average_net_return: 1.5,
+        profit_factor: 1.48,
+        sharpe_ratio: 1.22,
+        max_drawdown: 13.5,
+        fillable_success_rate: 85.0,
+        composite_score_rank: 66.0,
+      },
+      optimal_metrics: {
+        config: { ...DEFAULT_GOLDEN_CONFIG },
+        win_rate: 68.0,
+        average_net_return: 2.4,
+        profit_factor: 1.98,
+        sharpe_ratio: 1.79,
+        max_drawdown: 9.4,
+        fillable_success_rate: 91.5,
+        composite_score_rank: 83.4,
+      },
+      top_ranked_permutations: [],
+      improvement_summary: 'بهبود شارپ نسبت به تنظیمات پایه در پنجره‌های آزمایشی (پیش‌نمایش).',
+      regime_win_rates: { BULL: 75.0, BEAR: 55.0, RANGE: 67.0 },
+      is_simulated: true,
+      data_source: 'dev_preview_mock',
+    },
+    [
+      {
+        code: 'SYNTHETIC_DEMO_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: بهینه‌سازی پویا روی پنجره‌های شبیه‌سازی‌شده اجرا شده است.',
+        severity: 'warning',
+      },
+    ]
+  );
+}
+
+export async function getMarketTrendAndCapitalFlightIPC(): Promise<EnvelopeResponse<MarketTrendSnapshot>> {
+  if (window.go?.desktop?.Service?.GetMarketTrendAndCapitalFlight) {
+    return await window.go.desktop.Service.GetMarketTrendAndCapitalFlight();
+  }
+  return goldenDevEnvelope(
+    'dev_preview+market_trend_intel',
+    {
+      timestamp: new Date().toISOString(),
+      regime: 'RANGE_BOUND',
+      retail_equities_net_flow: 450000000000,
+      fixed_income_net_flow: -157500000000,
+      capital_flight_ratio: -0.003,
+      capital_flight_severity: 'NONE',
+      total_market_trade_value: 48000000000000,
+      advance_decline_ratio: 1.35,
+      buy_to_sell_queue_ratio: 1.4,
+      analysis_summary: 'بازار در محدوده رنج متمایل به تقاضا در نمادهای شاخص‌ساز.',
+      weekend_risk_factor: 1.0,
+    },
+    [
+      {
+        code: 'DEV_MOCK_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: جریان نقدینگی کلان دادهٔ نمونهٔ فرانت‌اند است.',
+        severity: 'warning',
+      },
+      {
+        code: 'ESTIMATED_FIXED_INCOME_FLOW',
+        message: 'جریان نقدینگی صندوق‌های درآمد ثابت به‌صورت تقریبی (-۳۵٪ جریان خرد) برآورد شده است.',
+        severity: 'warning',
+      },
+    ]
+  );
+}
+
+export async function analyzeStockPsychologyIPC(
+  symbol: string
+): Promise<EnvelopeResponse<StockPsychologyMetrics>> {
+  if (window.go?.desktop?.Service?.AnalyzeStockPsychology) {
+    return await window.go.desktop.Service.AnalyzeStockPsychology(symbol);
+  }
+  return goldenDevEnvelope(
+    'dev_preview+stock_psychology',
+    {
+      last_vs_close_spread_pct: 1.25,
+      closing_strength_score: 0.78,
+      fear_greed_index: 68.0,
+      sentiment: 'CONFIDENT_BULLISH',
+      late_session_aggression: 'BUYER_PUSH',
+      fake_queue_suspected: false,
+      psychology_score: 0.81,
+      psychology_insights: [
+        `تقاضای پایانی مثبت در ${symbol} با فاصله +۱.۲۵٪ بالاتر از قیمت پایانی`,
+        'نبود نشانه اردرچینی غیرعادی در سمت خرید',
+      ],
+    },
+    [
+      {
+        code: 'DEV_MOCK_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: تحلیل روانشناسی تابلو دادهٔ نمونهٔ فرانت‌اند است.',
+        severity: 'warning',
+      },
+    ]
+  );
+}
+
+export async function forecastSymbolTrendIPC(
+  symbol: string
+): Promise<EnvelopeResponse<TrendForecastResult>> {
+  if (window.go?.desktop?.Service?.ForecastSymbolTrend) {
+    return await window.go.desktop.Service.ForecastSymbolTrend(symbol);
+  }
+  return goldenDevEnvelope(
+    'dev_preview+trend_forecast',
+    {
+      symbol,
+      company_name: symbol,
+      evaluation_horizon: '1-DAY (T+1) & 3-DAY (T+3)',
+      forecast_1d: 'MILD_UP',
+      forecast_3d: 'STRONG_UP',
+      confidence_score: 74.0,
+      expected_return_pct_3d: 3.4,
+      market_alignment_factor: 1.05,
+      catalyst_drivers: ['قدرت خریدار حقیقی مناسب', 'حاشیه امنیت بنیادی قابل قبول'],
+      risk_headwinds: ['مقاومت کوتاه‌مدت در سقف کانال'],
+      forecasting_summary: `برآورد روند صعودی ملایم برای ${symbol} در افق ۱ تا ۳ روزه (پیش‌نمایش).`,
+    },
+    [
+      {
+        code: 'DEV_MOCK_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: پیش‌بینی روند نماد دادهٔ نمونهٔ فرانت‌اند است.',
+        severity: 'warning',
+      },
+    ]
+  );
+}
+
+export async function getBottomReversalPicksIPC(): Promise<EnvelopeResponse<ScoredGoldenSymbol[]>> {
+  if (window.go?.desktop?.Service?.GetBottomReversalPicks) {
+    return await window.go.desktop.Service.GetBottomReversalPicks();
+  }
+  const screenMock = await runGoldenScreenerIPC(DEFAULT_GOLDEN_CONFIG);
+  return goldenDevEnvelope(
+    'dev_preview+bottom_reversal_picks',
+    screenMock.data?.bottom_reversal_picks || [],
+    screenMock.warnings
+  );
+}
+
+export async function analyzePriceActionIPC(
+  symbol: string
+): Promise<EnvelopeResponse<PriceActionMetrics>> {
+  if (window.go?.desktop?.Service?.AnalyzePriceAction) {
+    return await window.go.desktop.Service.AnalyzePriceAction(symbol);
+  }
+  return goldenDevEnvelope(
+    'dev_preview+price_action',
+    {
+      symbol,
+      primary_pattern: 'HAMMER_PIN_BAR',
+      market_structure: 'BULLISH_CHOCH',
+      body_ratio_pct: 28.5,
+      lower_wick_ratio_pct: 56.0,
+      upper_wick_ratio_pct: 15.5,
+      is_bullish_rejection: true,
+      is_bearish_rejection: false,
+      is_stopping_volume: true,
+      has_bullish_fvg: true,
+      fvg_size_pct: 1.4,
+      price_action_score: 0.84,
+      price_action_signals: [
+        'سایه پایینی بلند و رد قیمتی تقاضا در کف',
+        'تغییر ساختار به صعودی (Bullish CHoCH)',
+      ],
+    },
+    [
+      {
+        code: 'DEV_MOCK_DATA',
+        message: 'حالت پیش‌نمایش مرورگر: تحلیل پرایس‌اکشن دادهٔ نمونهٔ فرانت‌اند است.',
+        severity: 'warning',
+      },
+    ]
+  );
+}
+
+/**
+ * Flushes in-memory market and provider caches.
+ */
+export async function clearCacheIPC(): Promise<EnvelopeResponse<boolean>> {
+  if (window.go?.desktop?.Service?.ClearCache) {
+    return await window.go.desktop.Service.ClearCache();
+  }
+  return {
+    schema_version: '1.0.0',
+    status: 'success',
+    data: true,
+    meta: {
+      source: 'cache_management',
+      fetched_at: new Date().toISOString(),
+      timezone: 'Asia/Tehran',
+      calendar: 'solar_hijri',
+      is_cached: false,
+      cache_age_seconds: 0,
+    },
+    warnings: [],
+    error: null,
+  };
+}

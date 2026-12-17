@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  EnvelopeWarning,
   ResearchHypothesis,
   WalkForwardConfig,
   WalkForwardResponse,
@@ -9,6 +10,7 @@ import {
   runWalkForwardAnalysisIPC,
   approveResearchHypothesisIPC,
 } from '../services/wailsBridge';
+import { WarningsBanner } from './WarningsBanner';
 
 const DEFAULT_FEE_MODEL: FeeModel = {
   buy_fee_rate: 0.00371,
@@ -117,6 +119,7 @@ export const ResearchLabView: React.FC = () => {
   const [approving, setApproving] = useState<boolean>(false);
   const [approvalMessage, setApprovalMessage] = useState<string | null>(null);
   const [response, setResponse] = useState<WalkForwardResponse | null>(null);
+  const [warnings, setWarnings] = useState<EnvelopeWarning[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleRunAnalysis = async () => {
@@ -143,6 +146,7 @@ export const ResearchLabView: React.FC = () => {
         symbols,
       });
 
+      setWarnings(res.warnings || []);
       if (res.status === 'success' && res.data) {
         setResponse(res.data);
       } else {
@@ -225,6 +229,11 @@ export const ResearchLabView: React.FC = () => {
             </p>
           </div>
           <div className="flex flex-col items-end gap-2 shrink-0">
+            {response?.is_simulated && (
+              <span className="px-3 py-1 bg-amber-900/60 text-amber-300 border border-amber-700/60 rounded-lg text-xs font-semibold">
+                🧪 داده شبیه‌سازی‌شده ({response.data_source || 'synthetic'})
+              </span>
+            )}
             <span className="px-3 py-1 bg-indigo-900/60 text-indigo-300 border border-indigo-700/60 rounded-lg text-xs font-semibold">
               🔒 ۱۰۰٪ قطعی محلی (Pure Go Engine)
             </span>
@@ -234,6 +243,8 @@ export const ResearchLabView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <WarningsBanner warnings={warnings} />
 
       {/* Hypothesis Selector & Details Card */}
       <div className="bg-slate-900/90 rounded-2xl border border-slate-800 p-6 shadow-lg space-y-5">
@@ -549,7 +560,7 @@ export const ResearchLabView: React.FC = () => {
               <div className="flex items-center gap-2">
                 <span className="text-lg">🪟</span>
                 <h3 className="text-base font-bold text-gray-200">
-                  تفکیک عملکرد پنجره‌های لغزشی ({response.result.windows.length} پنجره)
+                  تفکیک عملکرد پنجره‌های لغزشی ({(response.result.windows?.length || 0)} پنجره)
                 </h3>
               </div>
               {response.result.drift_warning && (
@@ -576,7 +587,7 @@ export const ResearchLabView: React.FC = () => {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/60 font-mono">
-                  {response.result.windows.map((w) => (
+                  {(response.result.windows || []).map((w) => (
                     <tr key={w.window_index} className="hover:bg-slate-800/40 transition">
                       <td className="py-3 px-3 font-bold text-gray-300">{w.window_index}</td>
                       <td className="py-3 px-3 text-gray-300 font-sans">
@@ -659,21 +670,32 @@ export const ResearchLabView: React.FC = () => {
                   </tr>
 
                   {/* Baselines */}
-                  {response.baselines.map((b) => (
+                  {response.baselines.map((b) => {
+                    const cagrVal = b.test_cagr ?? b.test_return ?? 0;
+                    const maxDdVal = b.test_max_dd ?? 0;
+                    const isNegControl = b.is_negative_control ?? b.type === 'RANDOM';
+                    return (
                     <tr key={b.id} className="hover:bg-slate-800/40 transition">
-                      <td className="py-3 px-3 text-gray-200 font-medium">{b.name}</td>
+                      <td className="py-3 px-3 text-gray-200 font-medium">
+                        {b.name}
+                        {b.is_estimated && (
+                          <span className="mr-2 px-1.5 py-0.5 rounded text-[10px] bg-amber-950 text-amber-300 border border-amber-800">
+                            تخمینی
+                          </span>
+                        )}
+                      </td>
                       <td className="py-3 px-3 text-gray-400 text-[11px]">{b.description}</td>
                       <td className="py-3 px-3 text-center font-mono font-bold text-gray-300">
-                        {b.test_cagr > 0 ? `+${b.test_cagr.toFixed(1)}%` : `${b.test_cagr.toFixed(1)}%`}
+                        {cagrVal > 0 ? `+${cagrVal.toFixed(1)}%` : `${cagrVal.toFixed(1)}%`}
                       </td>
                       <td className="py-3 px-3 text-center font-mono text-gray-300">
                         {b.test_sharpe.toFixed(2)}
                       </td>
                       <td className="py-3 px-3 text-center font-mono text-rose-400">
-                        {b.test_max_dd.toFixed(1)}%
+                        {maxDdVal.toFixed(1)}%
                       </td>
                       <td className="py-3 px-3 text-center">
-                        {b.is_negative_control ? (
+                        {isNegControl ? (
                           <span className="px-2.5 py-0.5 rounded text-[10px] font-bold bg-rose-950 text-rose-300 border border-rose-800">
                             کنترل منفی (Negative Control)
                           </span>
@@ -684,7 +706,8 @@ export const ResearchLabView: React.FC = () => {
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

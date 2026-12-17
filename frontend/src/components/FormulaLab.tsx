@@ -5,11 +5,13 @@ import {
   retireFormulaIPC,
   searchFormulasIPC,
 } from '../services/wailsBridge';
-import { Candidate, ManagedFormula } from '../types/envelope';
+import { Candidate, EnvelopeWarning, ManagedFormula } from '../types/envelope';
+import { WarningsBanner } from './WarningsBanner';
 
 export const FormulaLab: React.FC = () => {
   const [formulas, setFormulas] = useState<ManagedFormula[]>([]);
   const [candidates, setCandidates] = useState<Candidate[]>([]);
+  const [warnings, setWarnings] = useState<EnvelopeWarning[]>([]);
   const [searching, setSearching] = useState(false);
   const [seed, setSeed] = useState<number>(1337);
   const [maxCandidates, setMaxCandidates] = useState<number>(15);
@@ -35,6 +37,7 @@ export const FormulaLab: React.FC = () => {
     setActionMessage(null);
     try {
       const res = await searchFormulasIPC(seed, maxCandidates);
+      setWarnings(res.warnings || []);
       if (res.data) {
         setCandidates(res.data);
       }
@@ -103,6 +106,8 @@ export const FormulaLab: React.FC = () => {
           </p>
         </div>
       </div>
+
+      <WarningsBanner warnings={warnings} />
 
       {actionMessage && (
         <div

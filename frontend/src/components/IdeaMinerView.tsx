@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  EnvelopeWarning,
   IdeaSource,
   MinedIdea,
   MinedIdeasResult,
@@ -10,10 +11,12 @@ import {
   mineIdeasIPC,
   evaluatePersianEmbeddingsIPC,
 } from '../services/wailsBridge';
+import { WarningsBanner } from './WarningsBanner';
 
 export const IdeaMinerView: React.FC = () => {
   const [sources, setSources] = useState<IdeaSource[]>([]);
   const [result, setResult] = useState<MinedIdeasResult | null>(null);
+  const [warnings, setWarnings] = useState<EnvelopeWarning[]>([]);
   const [benchmark, setBenchmark] = useState<EmbeddingBenchmarkResult | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -51,6 +54,7 @@ export const IdeaMinerView: React.FC = () => {
         sector: selectedSector === 'ALL' ? undefined : selectedSector,
       });
 
+      setWarnings(res.warnings || []);
       if (res.status === 'success' && res.data) {
         setResult(res.data);
       } else {
@@ -101,6 +105,8 @@ export const IdeaMinerView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <WarningsBanner warnings={warnings} />
 
       {sentToLabMessage && (
         <div className="p-4 bg-emerald-950/70 border border-emerald-800 rounded-2xl text-emerald-300 text-xs flex items-center justify-between">

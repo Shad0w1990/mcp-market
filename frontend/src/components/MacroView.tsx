@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
+  EnvelopeWarning,
   MacroIndicator,
   MacroSnapshot,
   MacroSeries,
@@ -8,9 +9,11 @@ import {
   fetchMacroSnapshotIPC,
   fetchMacroHistoryIPC,
 } from '../services/wailsBridge';
+import { WarningsBanner } from './WarningsBanner';
 
 export const MacroView: React.FC = () => {
   const [snapshot, setSnapshot] = useState<MacroSnapshot | null>(null);
+  const [warnings, setWarnings] = useState<EnvelopeWarning[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
@@ -23,9 +26,10 @@ export const MacroView: React.FC = () => {
     setErrorMsg(null);
     try {
       const res = await fetchMacroSnapshotIPC();
+      setWarnings(res.warnings || []);
       if (res.status === 'success' && res.data) {
         setSnapshot(res.data);
-        if (res.data.indicators.length > 0 && !selectedIndicator) {
+        if ((res.data.indicators?.length || 0) > 0 && !selectedIndicator) {
           const first = res.data.indicators[0];
           setSelectedIndicator(first);
           loadHistory(first.id);
@@ -115,6 +119,7 @@ export const MacroView: React.FC = () => {
       </div>
 
       {/* Category Navigation Pills */}
+      <WarningsBanner warnings={warnings} />
       <div className="flex items-center gap-2 overflow-x-auto pb-2 scrollbar-thin">
         {categories.map((c) => (
           <button

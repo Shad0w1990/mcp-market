@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { EventStudyReport } from '../types/envelope';
+import { EnvelopeWarning, EventStudyReport } from '../types/envelope';
 import { fetchEventStudyReportIPC } from '../services/wailsBridge';
+import { WarningsBanner } from './WarningsBanner';
 
 export const EventStudyView: React.FC = () => {
   const [report, setReport] = useState<EventStudyReport | null>(null);
+  const [warnings, setWarnings] = useState<EnvelopeWarning[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -12,6 +14,7 @@ export const EventStudyView: React.FC = () => {
     setErrorMsg(null);
     try {
       const res = await fetchEventStudyReportIPC();
+      setWarnings(res.warnings || []);
       if (res.status === 'success' && res.data) {
         setReport(res.data);
       } else {
@@ -79,6 +82,8 @@ export const EventStudyView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      <WarningsBanner warnings={warnings} />
 
       {loading && (
         <div className="p-8 text-center bg-slate-900 rounded-2xl border border-slate-800">

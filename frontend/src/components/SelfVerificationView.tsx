@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { runPredictThenVerifyIPC } from '../services/wailsBridge';
-import { SelfVerificationReport, VerifyRequest } from '../types/envelope';
+import { EnvelopeWarning, SelfVerificationReport, VerifyRequest } from '../types/envelope';
+import { WarningsBanner } from './WarningsBanner';
 
 export const SelfVerificationView: React.FC = () => {
   const [mode, setMode] = useState<'REPLAY' | 'LIVE'>('REPLAY');
@@ -10,6 +11,7 @@ export const SelfVerificationView: React.FC = () => {
 
   const [running, setRunning] = useState<boolean>(false);
   const [report, setReport] = useState<SelfVerificationReport | null>(null);
+  const [warnings, setWarnings] = useState<EnvelopeWarning[]>([]);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -30,6 +32,7 @@ export const SelfVerificationView: React.FC = () => {
 
     try {
       const resp = await runPredictThenVerifyIPC(req);
+      setWarnings(resp.warnings || []);
       if (resp.status === 'success' && resp.data) {
         setReport(resp.data);
       } else {
@@ -114,6 +117,8 @@ export const SelfVerificationView: React.FC = () => {
           </div>
         )}
       </div>
+
+      <WarningsBanner warnings={warnings} />
 
       {/* Control Panel */}
       <div className="bg-slate-850 bg-slate-900/80 border border-slate-700/70 rounded-xl p-5 shadow-md">

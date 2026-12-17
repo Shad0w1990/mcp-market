@@ -174,6 +174,7 @@ export interface FinancialRatios {
 
 export interface FundamentalsSummary {
   symbol: string;
+  is_demo_fixture?: boolean;
   report?: any;
   asset_breakdown: AssetBreakdown;
   ratios: FinancialRatios;
@@ -817,10 +818,15 @@ export interface BaselineStrategyMeta {
   id: string;
   name: string;
   description: string;
-  test_cagr: number;
+  type?: string;
+  test_cagr?: number;
+  test_return?: number;
   test_sharpe: number;
-  test_max_dd: number;
-  is_negative_control: boolean;
+  test_max_dd?: number;
+  alpha_spread?: number;
+  alpha_return_spread?: number;
+  is_negative_control?: boolean;
+  is_estimated?: boolean;
 }
 
 export interface WalkForwardRequest {
@@ -833,6 +839,8 @@ export interface WalkForwardRequest {
 export interface WalkForwardResponse {
   result: WalkForwardResult;
   baselines: BaselineStrategyMeta[];
+  is_simulated?: boolean;
+  data_source?: string;
 }
 
 export type MacroCategory =
@@ -990,3 +998,305 @@ export interface EventStudyReport {
   recent_events: HistoricalEvent[];
   statutory_disclaimer: string;
 }
+
+// === Golden Selector Types ===
+export type MarketCategory = 'بورس' | 'فرابورس' | 'پایه' | 'سایر';
+export type BuyabilityStatus =
+  | 'READY_TO_BUY'
+  | 'MODERATE_LIQUIDITY'
+  | 'LOCKED_BUY_QUEUE'
+  | 'LOCKED_SELL_QUEUE'
+  | 'SUSPENDED_HALTED';
+
+export interface FactorBreakdown {
+  smart_money_score: number;
+  technical_score: number;
+  fundamental_score: number;
+  buyability_score: number;
+  psychology_score?: number;
+  forecast_score?: number;
+  institutional_safety_score?: number;
+  price_action_score?: number;
+}
+
+export interface DynamicMarketRegime {
+  asset_class: string;
+  detected_limit_pct: number;
+  upper_limit_pct: number;
+  lower_limit_pct: number;
+  is_asymmetric_band: boolean;
+  is_restricted_emergency: boolean;
+  has_base_volume: boolean;
+  volume_fill_ratio: number;
+  is_likely_closing_starved: boolean;
+  next_trading_session_date: string;
+  days_until_next_session: number;
+  weekend_risk_penalty_factor: number;
+  market_phase: string;
+}
+
+export interface PriceActionMetrics {
+  symbol?: string;
+  primary_pattern: string;
+  market_structure?: string;
+  body_ratio_pct?: number;
+  lower_wick_ratio_pct?: number;
+  upper_wick_ratio_pct?: number;
+  is_bullish_rejection?: boolean;
+  is_bearish_rejection?: boolean;
+  is_stopping_volume?: boolean;
+  has_bullish_fvg?: boolean;
+  fvg_size_pct?: number;
+  price_action_score: number;
+  price_action_signals?: string[];
+}
+
+export interface MarketTrendSnapshot {
+  timestamp: string;
+  regime: string;
+  retail_equities_net_flow: number;
+  fixed_income_net_flow: number;
+  capital_flight_ratio: number;
+  capital_flight_severity: string;
+  total_market_trade_value: number;
+  advance_decline_ratio: number;
+  buy_to_sell_queue_ratio: number;
+  analysis_summary: string;
+  weekend_risk_factor: number;
+}
+
+export interface InstitutionalSellMetrics {
+  legal_sell_volume_pct: number;
+  legal_buy_volume_pct: number;
+  legal_net_volume: number;
+  legal_seller_power_ratio: number;
+  is_selling_at_upper_limit: boolean;
+  retail_absorption_rate: number;
+  dump_level: string;
+  penalty_discount_factor: number;
+  warning_message?: string;
+}
+
+export interface StockPsychologyMetrics {
+  last_vs_close_spread_pct: number;
+  closing_strength_score: number;
+  fear_greed_index: number;
+  sentiment: string;
+  late_session_aggression: string;
+  fake_queue_suspected: boolean;
+  psychology_score: number;
+  psychology_insights: string[];
+}
+
+export interface TrendForecastResult {
+  symbol: string;
+  company_name: string;
+  evaluation_horizon: string;
+  forecast_1d: string;
+  forecast_3d: string;
+  confidence_score: number;
+  expected_return_pct_3d: number;
+  market_alignment_factor: number;
+  catalyst_drivers: string[];
+  risk_headwinds: string[];
+  forecasting_summary: string;
+}
+
+export interface BottomReversalMetrics {
+  symbol?: string;
+  is_at_correction_bottom?: boolean;
+  reversal_confidence_score: number;
+  reversal_score?: number;
+  exhaustion_stage: string;
+  estimated_correction_pct?: number;
+  volume_dry_up_ratio?: number;
+  buyer_power_at_dip: number;
+  smart_money_accumulation?: boolean;
+  rsi_slope_positive?: boolean;
+  macd_hist_positive_ticking?: boolean;
+  late_session_demand_spike?: boolean;
+  institutional_support?: boolean;
+  margin_of_safety?: number;
+  piotroski_score?: number;
+  price_action?: PriceActionMetrics;
+  reversal_catalysts: string[];
+  warning_risks?: string[];
+}
+
+export interface ScoredGoldenSymbol {
+  rank: number;
+  symbol: string;
+  ins_code: string;
+  company_name: string;
+  market: MarketCategory;
+  market_board: string;
+  sector_name?: string;
+  last_price: number;
+  price_change_pct: number;
+  value: number;
+  buyer_power_ratio?: number;
+  composite_score: number;
+  factors: FactorBreakdown;
+  buyability_status: BuyabilityStatus;
+  execution_prob: number;
+  regime?: DynamicMarketRegime;
+  intrinsic_value?: number;
+  margin_of_safety?: number;
+  piotroski_score?: number;
+  institutional?: InstitutionalSellMetrics;
+  psychology?: StockPsychologyMetrics;
+  forecast?: TrendForecastResult;
+  bottom_reversal?: BottomReversalMetrics;
+  price_action?: PriceActionMetrics;
+  why_selected: string[];
+  risk_notes?: string[];
+}
+
+export interface MarketGroupPicks {
+  market: MarketCategory;
+  total_evaluated: number;
+  eligible_count: number;
+  top_5: ScoredGoldenSymbol[];
+}
+
+export interface SectorGroupPicks {
+  sector: string;
+  total_evaluated: number;
+  eligible_count: number;
+  top_5: ScoredGoldenSymbol[];
+}
+
+export interface GoldenConfig {
+  min_trade_value: number;
+  min_buyer_power_ratio: number;
+  exclude_locked_buy_queues: boolean;
+  max_allowed_queue_ratio: number;
+  exclude_suspended: boolean;
+  exclude_hostile_institutional_dumps: boolean;
+  smart_money_weight: number;
+  fundamental_weight: number;
+  psychology_weight: number;
+  forecast_weight: number;
+  price_action_weight: number;
+  technical_weight: number;
+  buyability_weight: number;
+}
+
+export interface GoldenScreenResult {
+  evaluated_at: string;
+  total_universe_count: number;
+  excluded_suspended: number;
+  excluded_locked_queue: number;
+  excluded_low_liquidity: number;
+  excluded_institutional_dump: number;
+  market_categories: Record<string, MarketGroupPicks>;
+  sector_categories?: Record<string, SectorGroupPicks>;
+  final_golden_5: ScoredGoldenSymbol[];
+  bottom_reversal_picks?: ScoredGoldenSymbol[];
+  market_trend?: MarketTrendSnapshot;
+  statutory_disclaimer: string;
+}
+
+export interface GoldenBacktestRequest {
+  lookback_days: number;
+  horizon_days: number;
+  initial_capital: number;
+  fee_model: FeeModel;
+}
+
+export interface HistoricalPickPerformance {
+  symbol: string;
+  company_name: string;
+  market: MarketCategory;
+  selection_date: string;
+  selection_price: number;
+  intrinsic_value: number;
+  margin_of_safety: number;
+  is_fillable_next_day: boolean;
+  execution_price: number;
+  price_t1: number;
+  price_t3: number;
+  price_t5: number;
+  net_return_1d: number;
+  net_return_3d: number;
+  net_return_5d: number;
+  is_win: boolean;
+}
+
+export interface HistoricalDayResult {
+  date: string;
+  evaluated_count: number;
+  excluded_locked_queue: number;
+  top_picks: HistoricalPickPerformance[];
+  day_benchmark_return: number;
+  day_average_return: number;
+}
+
+export interface GoldenBacktestSummary {
+  lookback_sessions: number;
+  total_picks_evaluated: number;
+  fillable_picks_count: number;
+  fillable_success_rate: number;
+  win_rate_1d: number;
+  win_rate_3d: number;
+  win_rate_5d: number;
+  average_net_return_1d: number;
+  average_net_return_3d: number;
+  average_net_return_5d: number;
+  cumulative_return_net: number;
+  benchmark_return_net: number;
+  alpha_vs_benchmark: number;
+  locked_queues_avoided: number;
+  is_simulated: boolean;
+  data_source: string;
+  sessions: HistoricalDayResult[];
+  statutory_disclaimer: string;
+}
+
+export interface GoldenOptimizationCandidate {
+  config: GoldenConfig;
+  win_rate: number;
+  average_net_return: number;
+  profit_factor: number;
+  sharpe_ratio: number;
+  max_drawdown: number;
+  fillable_success_rate: number;
+  composite_score_rank: number;
+}
+
+export interface GoldenOptimizationReport {
+  total_windows_evaluated: number;
+  historical_span_years: number;
+  total_permutations: number;
+  baseline_metrics: GoldenOptimizationCandidate;
+  optimal_metrics: GoldenOptimizationCandidate;
+  top_parameter_sets: GoldenOptimizationCandidate[];
+  regime_performance: Record<string, number>;
+  is_simulated: boolean;
+  data_source: string;
+  statutory_disclaimer: string;
+}
+
+export interface GoldenOptimizationRequest {
+  lookback_windows: number;
+  target_objective: 'max_sharpe' | 'max_winrate' | 'min_drawdown' | 'balanced';
+  custom_initial_config?: GoldenConfig;
+  auto_apply_to_engine: boolean;
+}
+
+export interface DynamicOptimizationResult {
+  evaluated_at: string;
+  windows_tested: number;
+  objective_used: string;
+  applied_to_engine: boolean;
+  baseline_metrics: GoldenOptimizationCandidate;
+  optimal_metrics: GoldenOptimizationCandidate;
+  top_ranked_permutations: GoldenOptimizationCandidate[];
+  improvement_summary: string;
+  regime_win_rates: Record<string, number>;
+  is_simulated: boolean;
+  data_source: string;
+}
+
+
+

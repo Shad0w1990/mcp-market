@@ -56,7 +56,7 @@ export const BacktestView: React.FC<BacktestViewProps> = ({ onNavigateToSymbol }
       const resp = await fetchBacktestStrategiesIPC();
       if (resp.status === 'success' && resp.data) {
         setStrategies(resp.data);
-        if (resp.data.length > 0) {
+        if (Array.isArray(resp.data) && resp.data.length > 0) {
           const first = resp.data[0];
           setSelectedStrategyId(first.id);
           setStrategyParams(first.default_params || {});
@@ -142,9 +142,11 @@ export const BacktestView: React.FC<BacktestViewProps> = ({ onNavigateToSymbol }
 
     const data = result.equity_curve;
     const width = 800;
-    const height = 240;
-    const padX = 40;
-    const padY = 20;
+    const height = 250;
+    const padLeft = 85;
+    const padRight = 30;
+    const padTop = 20;
+    const padBottom = 30;
 
     const equities = data.map((d) => d.total_equity);
     const benchmarks = data.map((d) => d.benchmark_value);
@@ -154,17 +156,32 @@ export const BacktestView: React.FC<BacktestViewProps> = ({ onNavigateToSymbol }
     const maxVal = Math.max(...allVals) * 1.02;
     const range = maxVal - minVal || 1;
 
+    const chartWidth = width - padLeft - padRight;
+    const chartHeight = height - padTop - padBottom;
+
     const pointsEq = data.map((d, idx) => {
-      const x = padX + (idx / (data.length - 1)) * (width - 2 * padX);
-      const y = height - padY - ((d.total_equity - minVal) / range) * (height - 2 * padY);
+      const x = padLeft + (idx / (data.length - 1)) * chartWidth;
+      const y = padTop + chartHeight - ((d.total_equity - minVal) / range) * chartHeight;
       return `${x},${y}`;
     });
 
     const pointsBm = data.map((d, idx) => {
-      const x = padX + (idx / (data.length - 1)) * (width - 2 * padX);
-      const y = height - padY - ((d.benchmark_value - minVal) / range) * (height - 2 * padY);
+      const x = padLeft + (idx / (data.length - 1)) * chartWidth;
+      const y = padTop + chartHeight - ((d.benchmark_value - minVal) / range) * chartHeight;
       return `${x},${y}`;
     });
+
+    const formatYVal = (val: number) => {
+      if (val >= 1e12) return `${(val / 1e12).toFixed(2)} همت`;
+      if (val >= 1e9) return `${(val / 1e9).toFixed(1)} م.م ریال`;
+      if (val >= 1e6) return `${(val / 1e6).toFixed(0)} م ریال`;
+      return val.toLocaleString('fa-IR');
+    };
+
+    const midVal = (minVal + maxVal) / 2;
+    const yTop = padTop;
+    const yMid = padTop + chartHeight / 2;
+    const yBottom = padTop + chartHeight;
 
     return (
       <div className="space-y-2">
@@ -184,24 +201,21 @@ export const BacktestView: React.FC<BacktestViewProps> = ({ onNavigateToSymbol }
 
         <div className="bg-slate-900/90 border border-slate-700/60 rounded-xl p-3 shadow-inner overflow-hidden">
           <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-64 overflow-visible">
-            {/* Grid lines */}
-            <line x1={padX} y1={padY} x2={width - padX} y2={padY} stroke="#334155" strokeDasharray="3 3" />
-            <line
-              x1={padX}
-              y1={height / 2}
-              x2={width - padX}
-              y2={height / 2}
-              stroke="#334155"
-              strokeDasharray="3 3"
-            />
-            <line
-              x1={padX}
-              y1={height - padY}
-              x2={width - padX}
-              y2={height - padY}
-              stroke="#334155"
-              strokeDasharray="3 3"
-            />
+            {/* Grid lines & Y-axis scale labels */}
+            <line x1={padLeft} y1={yTop} x2={width - padRight} y2={yTop} stroke="#334155" strokeDasharray="3 3" />
+            <text x={padLeft - 10} y={yTop + 4} textAnchor="end" fill="#94a3b8" fontSize="10" fontFamily="sans-serif">
+              {formatYVal(maxVal)}
+            </text>
+
+            <line x1={padLeft} y1={yMid} x2={width - padRight} y2={yMid} stroke="#334155" strokeDasharray="3 3" />
+            <text x={padLeft - 10} y={yMid + 4} textAnchor="end" fill="#94a3b8" fontSize="10" fontFamily="sans-serif">
+              {formatYVal(midVal)}
+            </text>
+
+            <line x1={padLeft} y1={yBottom} x2={width - padRight} y2={yBottom} stroke="#334155" strokeDasharray="3 3" />
+            <text x={padLeft - 10} y={yBottom + 4} textAnchor="end" fill="#94a3b8" fontSize="10" fontFamily="sans-serif">
+              {formatYVal(minVal)}
+            </text>
 
             {/* Benchmark Path */}
             <polyline
@@ -220,6 +234,17 @@ export const BacktestView: React.FC<BacktestViewProps> = ({ onNavigateToSymbol }
               strokeWidth="2.5"
               points={pointsEq.join(' ')}
             />
+
+            {/* X-axis date labels */}
+            <text x={padLeft} y={height - 6} textAnchor="start" fill="#64748b" fontSize="10" fontFamily="monospace">
+              {data[0]?.date || ''}
+            </text>
+            <text x={padLeft + chartWidth / 2} y={height - 6} textAnchor="middle" fill="#64748b" fontSize="10" fontFamily="monospace">
+              {data[Math.floor(data.length / 2)]?.date || ''}
+            </text>
+            <text x={width - padRight} y={height - 6} textAnchor="end" fill="#64748b" fontSize="10" fontFamily="monospace">
+              {data[data.length - 1]?.date || ''}
+            </text>
           </svg>
         </div>
       </div>
@@ -568,7 +593,7 @@ export const BacktestView: React.FC<BacktestViewProps> = ({ onNavigateToSymbol }
                       className="w-72 bg-slate-900 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500"
                     />
                     <span className="text-xs text-slate-400 font-mono">
-                      نمایش {filteredTrades.length} از {result.trades.length} معامله
+                      نمایش {filteredTrades.length} از {(result.trades?.length || 0)} معامله
                     </span>
                   </div>
 

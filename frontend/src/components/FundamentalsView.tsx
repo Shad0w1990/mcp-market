@@ -1,10 +1,12 @@
 import React, { useState } from 'react';
 import { fetchFundamentalsIPC } from '../services/wailsBridge';
-import { FundamentalsSummary } from '../types/envelope';
+import { EnvelopeWarning, FundamentalsSummary } from '../types/envelope';
+import { WarningsBanner } from './WarningsBanner';
 
 export const FundamentalsView: React.FC = () => {
   const [symbol, setSymbol] = useState('فولاد');
   const [data, setData] = useState<FundamentalsSummary | null>(null);
+  const [warnings, setWarnings] = useState<EnvelopeWarning[]>([]);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -12,8 +14,10 @@ export const FundamentalsView: React.FC = () => {
     if (!sym.trim()) return;
     setLoading(true);
     setErrorMsg(null);
+    setWarnings([]);
     try {
       const res = await fetchFundamentalsIPC(sym.trim());
+      setWarnings(res.warnings || []);
       if (res.status === 'success' && res.data) {
         setData(res.data);
       } else {
@@ -60,7 +64,7 @@ export const FundamentalsView: React.FC = () => {
           type="text"
           className="search-input"
           style={{ maxWidth: '240px' }}
-          placeholder="نماد نماد (مثلاً فولاد، شستا، کگل)..."
+          placeholder="نماد (مثلاً فولاد، شستا، کگل)..."
           value={symbol}
           onChange={(e) => setSymbol(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && handleLookup()}
@@ -75,6 +79,8 @@ export const FundamentalsView: React.FC = () => {
           {errorMsg}
         </div>
       )}
+
+      <WarningsBanner warnings={warnings} />
 
       {data && (
         <div>
@@ -94,6 +100,9 @@ export const FundamentalsView: React.FC = () => {
             }}
           >
             <div>
+              {data.is_demo_fixture && (
+                <span className="badge badge-warning" style={{ marginLeft: '0.5rem' }}>DEMO_FIXTURE</span>
+              )}
               <span className="badge badge-warning" style={{ marginLeft: '0.5rem' }}>UNADJUSTED_PRICE</span>
               <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                 محاسبات P/B و نسبت‌های دفتری با قیمت تاریخی تعدیل‌نشده انجام شده‌اند.

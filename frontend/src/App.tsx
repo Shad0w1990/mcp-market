@@ -1,28 +1,41 @@
-import React, { useEffect, useState } from 'react';
-import { BacktestView } from './components/BacktestView';
-import { CodalView } from './components/CodalView';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { ErrorBoundary } from './components/ErrorBoundary';
-import { EventStudyView } from './components/EventStudyView';
-import { FeatureLibrary } from './components/FeatureLibrary';
-import { FormulaLab } from './components/FormulaLab';
-import { FundamentalsView } from './components/FundamentalsView';
 import { HealthCard } from './components/HealthCard';
-import { IdeaMinerView } from './components/IdeaMinerView';
-import { LMStudioView } from './components/LMStudioView';
-import { MacroView } from './components/MacroView';
-import { ResearchLabView } from './components/ResearchLabView';
-import { ScreenerView } from './components/ScreenerView';
-import { SelfVerificationView } from './components/SelfVerificationView';
-import { SettingsView } from './components/SettingsView';
-import { SymbolDetailView } from './components/SymbolDetailView';
 import { SymbolSearch } from './components/SymbolSearch';
-import { TechnicalAnalysisView } from './components/TechnicalAnalysisView';
-import { WatchlistView } from './components/WatchlistView';
 import { fetchHealth } from './services/wailsBridge';
 import { EnvelopeResponse, HealthData } from './types/envelope';
 
+function lazyView<K extends string, P>(
+  loader: () => Promise<Record<K, React.ComponentType<P>>>,
+  exportName: K
+) {
+  return lazy(async () => {
+    const mod = await loader();
+    return { default: mod[exportName] };
+  });
+}
+
+const BacktestView = lazyView(() => import('./components/BacktestView'), 'BacktestView');
+const CodalView = lazyView(() => import('./components/CodalView'), 'CodalView');
+const EventStudyView = lazyView(() => import('./components/EventStudyView'), 'EventStudyView');
+const FeatureLibrary = lazyView(() => import('./components/FeatureLibrary'), 'FeatureLibrary');
+const FormulaLab = lazyView(() => import('./components/FormulaLab'), 'FormulaLab');
+const FundamentalsView = lazyView(() => import('./components/FundamentalsView'), 'FundamentalsView');
+const GoldenView = lazyView(() => import('./components/GoldenView'), 'GoldenView');
+const IdeaMinerView = lazyView(() => import('./components/IdeaMinerView'), 'IdeaMinerView');
+const LMStudioView = lazyView(() => import('./components/LMStudioView'), 'LMStudioView');
+const MacroView = lazyView(() => import('./components/MacroView'), 'MacroView');
+const ResearchLabView = lazyView(() => import('./components/ResearchLabView'), 'ResearchLabView');
+const ScreenerView = lazyView(() => import('./components/ScreenerView'), 'ScreenerView');
+const SelfVerificationView = lazyView(() => import('./components/SelfVerificationView'), 'SelfVerificationView');
+const SettingsView = lazyView(() => import('./components/SettingsView'), 'SettingsView');
+const SymbolDetailView = lazyView(() => import('./components/SymbolDetailView'), 'SymbolDetailView');
+const TechnicalAnalysisView = lazyView(() => import('./components/TechnicalAnalysisView'), 'TechnicalAnalysisView');
+const WatchlistView = lazyView(() => import('./components/WatchlistView'), 'WatchlistView');
+
 type ActiveTab =
   | 'overview'
+  | 'golden'
   | 'watchlist'
   | 'symboldetail'
   | 'technical'
@@ -40,25 +53,99 @@ type ActiveTab =
   | 'fundamentals'
   | 'settings';
 
+interface TabItem {
+  id: ActiveTab;
+  label: string;
+  icon: string;
+  isGolden?: boolean;
+}
+
+interface NavCategory {
+  id: string;
+  title: string;
+  icon: string;
+  tabs: TabItem[];
+}
+
+const NAV_CATEGORIES: NavCategory[] = [
+  {
+    id: 'market',
+    title: 'پایش و دیده‌بان بازار',
+    icon: '📊',
+    tabs: [
+      { id: 'overview', label: 'داشبورد سلامت', icon: '📊' },
+      { id: 'golden', label: 'گزینش طلایی (Golden)', icon: '🏆', isGolden: true },
+      { id: 'watchlist', label: 'دیده‌بان‌ها (Watchlist)', icon: '📋' },
+      { id: 'symboldetail', label: 'صفحه نماد', icon: '🔍' },
+    ],
+  },
+  {
+    id: 'analysis',
+    title: 'تحلیل و فیلترها',
+    icon: '🎯',
+    tabs: [
+      { id: 'screener', label: 'فیلتر و رتبه‌بندی', icon: '🎯' },
+      { id: 'technical', label: 'تحلیل تکنیکال', icon: '📈' },
+      { id: 'fundamentals', label: 'تحلیل بنیادی (P6)', icon: '📑' },
+      { id: 'codal', label: 'اطلاعیه‌های کدال', icon: '📄' },
+    ],
+  },
+  {
+    id: 'strategy',
+    title: 'استراتژی و آزمایشگاه',
+    icon: '🧪',
+    tabs: [
+      { id: 'backtest', label: 'بکتست و شبیه‌سازی', icon: '⏳' },
+      { id: 'researchlab', label: 'آزمایشگاه پژوهش', icon: '🔬' },
+      { id: 'formulalab', label: 'فرمول‌لب (P4)', icon: '🧪' },
+      { id: 'features', label: 'کتابخانه ویژگی‌ها (P5)', icon: '📚' },
+      { id: 'selfverify', label: 'خودسنجی روزانه (P1)', icon: '🎯' },
+    ],
+  },
+  {
+    id: 'ai_macro',
+    title: 'هوش مصنوعی و سیستم',
+    icon: '🤖',
+    tabs: [
+      { id: 'lmstudio', label: 'دستیار هوشمند (LM Studio)', icon: '🤖' },
+      { id: 'macro', label: 'متغیرهای کلان', icon: '🌐' },
+      { id: 'ideaminer', label: 'ایده‌کاوی هوشمند', icon: '💡' },
+      { id: 'eventstudy', label: 'رویدادها و ریسک', icon: '📅' },
+      { id: 'settings', label: 'تنظیمات و سیستم', icon: '⚙️' },
+    ],
+  },
+];
+
 export const App: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('overview');
+  const [activeCategory, setActiveCategory] = useState<string>('market');
   const [selectedSymbol, setSelectedSymbol] = useState<string>('فولاد');
   const [health, setHealth] = useState<EnvelopeResponse<HealthData> | null>(null);
   const [loadingHealth, setLoadingHealth] = useState(false);
 
+  const selectTab = (tab: ActiveTab) => {
+    setActiveTab(tab);
+    for (const cat of NAV_CATEGORIES) {
+      if (cat.tabs.some((t) => t.id === tab)) {
+        setActiveCategory(cat.id);
+        break;
+      }
+    }
+  };
+
   const handleSelectSymbol = (sym: string) => {
     setSelectedSymbol(sym);
-    setActiveTab('symboldetail');
+    selectTab('symboldetail');
   };
 
   const handleNavigateToTechnical = (sym: string) => {
     setSelectedSymbol(sym);
-    setActiveTab('technical');
+    selectTab('technical');
   };
 
   const handleNavigateToCodal = (sym: string) => {
     setSelectedSymbol(sym);
-    setActiveTab('codal');
+    selectTab('codal');
   };
 
   const loadHealth = async () => {
@@ -77,6 +164,8 @@ export const App: React.FC = () => {
     // Zero-network boot: only reads local runtime stats
     loadHealth();
   }, []);
+
+  const currentCategory = NAV_CATEGORIES.find((c) => c.id === activeCategory) || NAV_CATEGORIES[0];
 
   return (
     <ErrorBoundary>
@@ -98,119 +187,55 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* Navigation Tabs */}
-      <nav
-        style={{
-          display: 'flex',
-          gap: '0.5rem',
-          padding: '0.75rem 1.5rem',
-          backgroundColor: 'var(--bg-card)',
-          borderBottom: '1px solid var(--border-color)',
-          overflowX: 'auto',
-        }}
-      >
-        <button
-          className={`btn ${activeTab === 'overview' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('overview')}
-        >
-          📊 داشبورد و سلامت
-        </button>
-        <button
-          className={`btn ${activeTab === 'watchlist' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('watchlist')}
-        >
-          📋 دیده‌بان‌های بازار (Watchlist)
-        </button>
-        <button
-          className={`btn ${activeTab === 'symboldetail' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('symboldetail')}
-        >
-          🔍 صفحه نماد ({selectedSymbol || 'انتخابی'})
-        </button>
-        <button
-          className={`btn ${activeTab === 'technical' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('technical')}
-        >
-          📈 تحلیل تکنیکال (Technical)
-        </button>
-        <button
-          className={`btn ${activeTab === 'screener' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('screener')}
-        >
-          🎯 فیلتر و رتبه‌بندی (Screener)
-        </button>
-        <button
-          className={`btn ${activeTab === 'backtest' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('backtest')}
-        >
-          ⏳ بکتست و شبیه‌سازی (Backtest)
-        </button>
-        <button
-          className={`btn ${activeTab === 'researchlab' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('researchlab')}
-        >
-          🔬 آزمایشگاه پژوهش (Research)
-        </button>
-        <button
-          className={`btn ${activeTab === 'macro' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('macro')}
-        >
-          🌐 متغیرهای کلان (Macro)
-        </button>
-        <button
-          className={`btn ${activeTab === 'ideaminer' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('ideaminer')}
-        >
-          💡 ایده‌کاوی هوشمند (Miner)
-        </button>
-        <button
-          className={`btn ${activeTab === 'eventstudy' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('eventstudy')}
-        >
-          📅 رویدادها و ریسک (P3 L2-3)
-        </button>
-        <button
-          className={`btn ${activeTab === 'selfverify' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('selfverify')}
-        >
-          🎯 خودسنجی روزانه (P1)
-        </button>
-        <button
-          className={`btn ${activeTab === 'codal' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('codal')}
-        >
-          📑 اطلاعیه‌های کدال (Codal)
-        </button>
-        <button
-          className={`btn ${activeTab === 'lmstudio' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('lmstudio')}
-        >
-          🤖 دستیار هوشمند (LM Studio)
-        </button>
-        <button
-          className={`btn ${activeTab === 'formulalab' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('formulalab')}
-        >
-          🧪 آزمایشگاه فرمول (P4)
-        </button>
-        <button
-          className={`btn ${activeTab === 'features' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('features')}
-        >
-          📚 کتابخانه ویژگی‌ها (P5)
-        </button>
-        <button
-          className={`btn ${activeTab === 'fundamentals' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('fundamentals')}
-        >
-          📑 تحلیل بنیادی کدال (P6)
-        </button>
-        <button
-          className={`btn ${activeTab === 'settings' ? 'btn-primary' : 'btn-outline'}`}
-          onClick={() => setActiveTab('settings')}
-        >
-          ⚙️ تنظیمات و سیستم (Settings)
-        </button>
+      {/* Scroll-Free Categorized Navigation */}
+      <nav className="nav-header-card">
+        {/* Row 1: Strategic Categories + Permanent Golden Access */}
+        <div className="nav-category-row">
+          <div className="nav-cat-groups">
+            {NAV_CATEGORIES.map((cat) => {
+              const isCatActive = activeCategory === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  className={`nav-cat-btn ${isCatActive ? 'active' : ''}`}
+                  onClick={() => {
+                    setActiveCategory(cat.id);
+                    if (!cat.tabs.some((t) => t.id === activeTab)) {
+                      setActiveTab(cat.tabs[0].id);
+                    }
+                  }}
+                >
+                  <span>{cat.icon}</span>
+                  <span>{cat.title}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          <button
+            className={`nav-golden-badge ${activeTab === 'golden' ? 'active' : ''}`}
+            onClick={() => selectTab('golden')}
+          >
+            🏆 گزینش طلایی (Golden Picks)
+          </button>
+        </div>
+
+        {/* Row 2: Sub-tabs of Active Category - Single-line Pills */}
+        <div className="nav-tabs-row">
+          {currentCategory.tabs.map((tab) => {
+            const isTabActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                className={`nav-tab-pill ${isTabActive ? 'active' : ''} ${tab.isGolden ? 'golden' : ''}`}
+                onClick={() => selectTab(tab.id)}
+              >
+                <span>{tab.icon}</span>
+                <span>{tab.id === 'symboldetail' ? `شناسنامه نماد (${selectedSymbol || 'انتخابی'})` : tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
 
       {/* Mandatory Statutory Disclaimer */}
@@ -220,12 +245,21 @@ export const App: React.FC = () => {
 
       {/* Main Content Area */}
       <main className="main-content">
+        <Suspense
+          fallback={
+            <div className="loading-state">
+              <div className="spinner" />
+              <span>در حال بارگذاری نما...</span>
+            </div>
+          }
+        >
         {activeTab === 'overview' && (
-          <>
+          <div className="overview-grid">
             <HealthCard health={health} loading={loadingHealth} onRefresh={loadHealth} />
             <SymbolSearch onSelectSymbol={handleSelectSymbol} />
-          </>
+          </div>
         )}
+        {activeTab === 'golden' && <GoldenView onNavigateToSymbol={handleSelectSymbol} />}
         {activeTab === 'watchlist' && <WatchlistView onSelectSymbol={handleSelectSymbol} />}
         {activeTab === 'symboldetail' && (
           <SymbolDetailView
@@ -263,6 +297,7 @@ export const App: React.FC = () => {
         {activeTab === 'features' && <FeatureLibrary />}
         {activeTab === 'fundamentals' && <FundamentalsView />}
         {activeTab === 'settings' && <SettingsView />}
+        </Suspense>
       </main>
 
       {/* Footer */}

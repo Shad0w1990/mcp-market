@@ -6,12 +6,22 @@ describe('formatMetric - Universal formatting rules', () => {
     expect(formatMetric(null)).toBe(' — ');
     expect(formatMetric(undefined)).toBe(' — ');
     expect(formatMetric(NaN)).toBe(' — ');
+    expect(formatMetric(Infinity)).toBe(' — ');
+    expect(formatMetric(-Infinity)).toBe(' — ');
   });
 
   it('preserves real zero as "0" and never masks it as null or " — "', () => {
     expect(formatMetric(0)).toBe('0');
+    expect(formatMetric(-0)).toBe('0');
     expect(formatMetric(0, { decimals: 2 })).toBe('0.00');
     expect(formatMetric(0, { unit: 'ریال' })).toBe('0 ریال');
+    expect(formatMetric(0, { showSign: true })).toBe('0');
+  });
+
+  it('supports explicit showSign and zero decimals rounding', () => {
+    expect(formatMetric(1500, { showSign: true })).toBe('+1,500');
+    expect(formatMetric(-1500, { showSign: true })).toBe('-1,500');
+    expect(formatMetric(1234.56, { decimals: 0 })).toBe('1,235');
   });
 
   it('formats large numbers with thousands separators and optional decimals', () => {

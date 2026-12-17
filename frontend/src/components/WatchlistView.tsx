@@ -173,13 +173,13 @@ export const WatchlistView: React.FC<WatchlistViewProps> = ({ onSelectSymbol }) 
     return <span style={{ color, direction: 'ltr', display: 'inline-block', fontWeight: 600 }}>{sign}{val.toFixed(2)}%</span>;
   };
 
-  const formatPrice = (val: number) => {
-    if (!val) return '-';
+  const formatPrice = (val?: number | null) => {
+    if (val === null || val === undefined) return '-';
     return val.toLocaleString();
   };
 
-  const formatValue = (val: number) => {
-    if (!val) return '-';
+  const formatValue = (val?: number | null) => {
+    if (val === null || val === undefined) return '-';
     if (val >= 1e12) {
       return `${(val / 1e12).toFixed(2)} همت`;
     }

@@ -90,8 +90,30 @@ export const LMStudioView: React.FC = () => {
   const [allowedNumbersStr, setAllowedNumbersStr] = useState<string>('5.8, 24.2, 0.42, 350');
   const [asking, setAsking] = useState<boolean>(false);
   const [response, setResponse] = useState<AskResponse | null>(null);
-  const [showReasoning, setShowReasoning] = useState<boolean>(true);
+  const [showReasoning, setShowReasoning] = useState<boolean>(false);
+  const [showMismatches, setShowMismatches] = useState<boolean>(false);
+  const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
+  const [copied, setCopied] = useState<boolean>(false);
+  const [fontSize, setFontSize] = useState<'normal' | 'large' | 'xlarge'>('normal');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  // Keyboard shortcut (Escape) to exit fullscreen
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isFullScreen) {
+        setIsFullScreen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isFullScreen]);
+
+  const handleCopyText = (text: string) => {
+    if (!text) return;
+    navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   // Load Settings and check health on mount
   useEffect(() => {
@@ -546,22 +568,35 @@ export const LMStudioView: React.FC = () => {
 
               {/* Factual Mismatch / Hallucination Alerts */}
               {response.mismatches && response.mismatches.length > 0 && (
-                <div className="bg-rose-950/40 border border-rose-600/40 rounded-xl p-3.5 shadow-md space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-bold text-rose-400">
-                    <span>⚠️</span>
-                    انطباق‌سنجی اعداد: اعدادی در خروجی مشاهده شد که در داده‌های ورودی وجود نداشتند (احتمال توهم مدل):
+                <div className="bg-rose-950/40 border border-rose-600/40 rounded-xl p-3 shadow-md space-y-2">
+                  <div
+                    className="flex items-center justify-between cursor-pointer select-none"
+                    onClick={() => setShowMismatches(!showMismatches)}
+                  >
+                    <div className="flex items-center gap-2 text-xs font-bold text-rose-400">
+                      <span>⚠️</span>
+                      <span>انطباق‌سنجی ارقام: {response.mismatches.length} عدد خارج از جدول ورودی (احتمال توهم مدل)</span>
+                    </div>
+                    <button
+                      type="button"
+                      className="text-[11px] text-rose-300 hover:text-white px-2 py-0.5 rounded bg-rose-900/60 border border-rose-700/50"
+                    >
+                      {showMismatches ? '▲ بستن لیست' : '▼ مشاهده جزئیات ارقام'}
+                    </button>
                   </div>
-                  <div className="space-y-1">
-                    {response.mismatches.map((m, idx) => (
-                      <div
-                        key={idx}
-                        className="bg-rose-900/30 rounded p-2 text-xs text-rose-200 flex items-center justify-between font-mono"
-                      >
-                        <span>عدد یافت‌شده: {m.number}</span>
-                        <span className="text-[11px] text-rose-400">{m.message}</span>
-                      </div>
-                    ))}
-                  </div>
+                  {showMismatches && (
+                    <div className="space-y-1 pt-2 border-t border-rose-800/40 max-h-48 overflow-y-auto">
+                      {response.mismatches.map((m, idx) => (
+                        <div
+                          key={idx}
+                          className="bg-rose-900/30 rounded p-1.5 px-2.5 text-xs text-rose-200 flex items-center justify-between font-mono"
+                        >
+                          <span dir="ltr">عدد: {m.number}</span>
+                          <span className="text-[11px] text-rose-400">{m.message}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
 
@@ -581,7 +616,11 @@ export const LMStudioView: React.FC = () => {
                   </button>
 
                   {showReasoning && (
-                    <div className="p-4 bg-slate-950/70 text-xs text-indigo-200 font-mono whitespace-pre-wrap leading-relaxed border-t border-slate-800 max-h-72 overflow-y-auto">
+                    <div
+                      className="p-4 bg-slate-950/70 text-xs text-indigo-200 font-mono whitespace-pre-wrap leading-relaxed border-t border-slate-800 max-h-72 overflow-y-auto"
+                      dir="ltr"
+                      style={{ textAlign: 'left' }}
+                    >
                       {response.reasoning_content}
                     </div>
                   )}
@@ -596,7 +635,25 @@ export const LMStudioView: React.FC = () => {
                     پاسخ تحلیلی پالایش‌شده
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] px-2.5 py-0.5 rounded bg-slate-700 text-slate-300 font-mono">
+                    <button
+                      type="button"
+                      onClick={() => handleCopyText(response.content)}
+                      className="px-2.5 py-1 rounded bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-medium transition-all flex items-center gap-1"
+                      title="کپی متن گزارش"
+                    >
+                      <span>{copied ? '✓' : '📋'}</span>
+                      <span>{copied ? 'کپی شد' : 'کپی'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsFullScreen(true)}
+                      className="px-3 py-1 rounded bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-sm shadow-sky-600/30"
+                      title="نمایش تمام‌صفحه گزارش تحلیلی"
+                    >
+                      <span>⛶</span>
+                      <span>تمام‌صفحه</span>
+                    </button>
+                    <span className="text-[11px] px-2.5 py-0.5 rounded bg-slate-700/80 text-slate-300 font-mono">
                       مدل: {response.model_used}
                     </span>
                   </div>
@@ -631,6 +688,107 @@ export const LMStudioView: React.FC = () => {
           )}
         </div>
       </div>
+
+      {/* Fullscreen Overlay for Sanitized Content */}
+      {isFullScreen && response && (
+        <div
+          className="fixed inset-0 z-50 bg-[#0b101b] flex flex-col p-4 md:p-8 overflow-hidden"
+          dir="rtl"
+        >
+          {/* Fullscreen Header */}
+          <div className="flex items-center justify-between pb-4 border-b border-slate-700/80 mb-4 bg-slate-900/90 p-4 rounded-xl border border-slate-700 shadow-xl">
+            <div className="flex items-center gap-3">
+              <span className="text-2xl">📋</span>
+              <div>
+                <h2 className="text-lg font-bold text-white flex items-center gap-2">
+                  پاسخ تحلیلی پالایش‌شده
+                  <span className="text-xs px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-normal">
+                    نمای تمام‌صفحه
+                  </span>
+                </h2>
+                <span className="text-xs text-slate-400 font-mono">مدل اجرایی: {response.model_used}</span>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {/* Font size control */}
+              <div className="flex items-center bg-slate-800 rounded-lg p-0.5 border border-slate-700">
+                <button
+                  type="button"
+                  onClick={() => setFontSize('normal')}
+                  className={`px-2.5 py-1 text-xs rounded transition-all ${
+                    fontSize === 'normal' ? 'bg-sky-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  متن عادی
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFontSize('large')}
+                  className={`px-2.5 py-1 text-xs rounded transition-all ${
+                    fontSize === 'large' ? 'bg-sky-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  بزرگ
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFontSize('xlarge')}
+                  className={`px-2.5 py-1 text-xs rounded transition-all ${
+                    fontSize === 'xlarge' ? 'bg-sky-600 text-white font-bold' : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  خیلی بزرگ
+                </button>
+              </div>
+
+              {/* Copy Button */}
+              <button
+                type="button"
+                onClick={() => handleCopyText(response.content)}
+                className="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-medium text-slate-200 transition-all flex items-center gap-1.5"
+              >
+                <span>{copied ? '✓' : '📋'}</span>
+                <span>{copied ? 'کپی شد!' : 'کپی متن گزارش'}</span>
+              </button>
+
+              {/* Close Button */}
+              <button
+                type="button"
+                onClick={() => setIsFullScreen(false)}
+                className="px-4 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-rose-600/30"
+              >
+                <span>✕</span>
+                <span>خروج از تمام‌صفحه (Esc)</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Fullscreen Scrollable Body */}
+          <div className="flex-1 overflow-y-auto bg-slate-900/70 border border-slate-800 rounded-xl p-6 md:p-8 space-y-6">
+            <div
+              className={`text-slate-100 whitespace-pre-wrap leading-relaxed select-text ${
+                fontSize === 'normal'
+                  ? 'text-base leading-8'
+                  : fontSize === 'large'
+                  ? 'text-lg leading-9'
+                  : 'text-xl leading-10 font-medium'
+              }`}
+            >
+              {response.content}
+            </div>
+
+            {/* Statutory Disclaimer inside Fullscreen */}
+            <div className="mt-8 pt-4 border-t border-slate-800 text-xs text-slate-400 flex items-start gap-2 bg-slate-950/70 p-4 rounded-lg">
+              <span className="text-amber-400 text-base">⚖️</span>
+              <div>
+                <span className="font-semibold text-slate-300">سلب مسئولیت قانونی و الزامات رگولاتوری: </span>
+                {response.statutory_disclaimer}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
