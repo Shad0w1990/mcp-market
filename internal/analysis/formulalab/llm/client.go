@@ -84,6 +84,82 @@ type modelsListResponse struct {
 	} `json:"data"`
 }
 
+type embeddingsRequest struct {
+	Model string   `json:"model"`
+	Input []string `json:"input"`
+}
+
+type embeddingsResponse struct {
+	Data []struct {
+		Index     int       `json:"index"`
+		Embedding []float64 `json:"embedding"`
+	} `json:"data"`
+	Error *struct {
+		Message string `json:"message"`
+	} `json:"error,omitempty"`
+}
+
+// Embed requests vector embeddings from LM Studio's OpenAI-compatible /v1/embeddings endpoint.
+func (c *Client) Embed(ctx context.Context, model string, inputs []string) ([][]float64, error) {
+	if len(inputs) == 0 {
+		return nil, nil
+	}
+	targetModel := strings.TrimSpace(model)
+	if targetModel == "" {
+		targetModel = "nomic-embed-text-v1.5"
+	}
+
+	payload, err := json.Marshal(embeddingsRequest{
+		Model: targetModel,
+		Input: inputs,
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to marshal embeddings request: %w", err)
+	}
+
+	url := fmt.Sprintf("%s/embeddings", strings.TrimRight(c.config.BaseURL, "/"))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(payload))
+	if err != nil {
+		return nil, fmt.Errorf("failed to create embeddings request: %w", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("LM Studio embeddings failed: %w", err)
+	}
+	defer resp.Body.Close()
+
+	bodyBytes, err := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+	if err != nil {
+		return nil, fmt.Errorf("failed to read embeddings response: %w", err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("LM Studio embeddings returned status %d: %s", resp.StatusCode, string(bodyBytes))
+	}
+
+	var embResp embeddingsResponse
+	if err := json.Unmarshal(bodyBytes, &embResp); err != nil {
+		return nil, fmt.Errorf("failed to unmarshal embeddings response: %w", err)
+	}
+	if embResp.Error != nil && embResp.Error.Message != "" {
+		return nil, errors.New("LM Studio embeddings error: " + embResp.Error.Message)
+	}
+	if len(embResp.Data) != len(inputs) {
+		return nil, fmt.Errorf("expected %d embeddings, got %d", len(inputs), len(embResp.Data))
+	}
+
+	out := make([][]float64, len(inputs))
+	for i, item := range embResp.Data {
+		idx := item.Index
+		if idx < 0 || idx >= len(inputs) {
+			idx = i
+		}
+		out[idx] = item.Embedding
+	}
+	return out, nil
+}
+
 // ChatResult encapsulates the message content alongside extracted reasoning.
 type ChatResult struct {
 	Content          string `json:"content"`

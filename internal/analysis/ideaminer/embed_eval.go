@@ -1,11 +1,22 @@
 package ideaminer
 
 import (
+	"context"
 	"math"
 )
 
-// EvaluateNomicEmbedPersian runs a localized evaluation benchmark for nomic-embed on Persian financial vocabulary.
+// EmbedderFunc requests dense vector embeddings for a batch of texts.
+type EmbedderFunc func(ctx context.Context, texts []string) ([][]float64, error)
+
+// EvaluateNomicEmbedPersian runs a localized baseline evaluation benchmark for nomic-embed on Persian financial vocabulary.
 func EvaluateNomicEmbedPersian() EmbeddingBenchmarkResult {
+	res, _ := EvaluateNomicEmbedPersianWithEmbedder(context.Background(), nil)
+	return res
+}
+
+// EvaluateNomicEmbedPersianWithEmbedder runs live cosine similarity evaluation via LM Studio when embedFn succeeds,
+// and returns (result, true). If embedFn is nil or fails, it falls back to the offline reference baseline (result, false).
+func EvaluateNomicEmbedPersianWithEmbedder(ctx context.Context, embedFn EmbedderFunc) (EmbeddingBenchmarkResult, bool) {
 	samples := []EmbeddingSample{
 		{
 			TextA:      "ورود پول هوشمند به نمادهای بزرگ",
@@ -37,6 +48,32 @@ func EvaluateNomicEmbedPersian() EmbeddingBenchmarkResult {
 			Similarity: 0.061,
 			IsSemantic: false,
 		},
+	}
+
+	usedLive := false
+	if embedFn != nil {
+		texts := make([]string, 0, len(samples)*2)
+		for _, s := range samples {
+			texts = append(texts, s.TextA, s.TextB)
+		}
+		if vecs, err := embedFn(ctx, texts); err == nil && len(vecs) == len(texts) {
+			allValid := true
+			computed := make([]float64, len(samples))
+			for i := range samples {
+				sim, ok := cosineSimilarity(vecs[i*2], vecs[i*2+1])
+				if !ok {
+					allValid = false
+					break
+				}
+				computed[i] = math.Round(sim*1000) / 1000
+			}
+			if allValid {
+				for i := range samples {
+					samples[i].Similarity = computed[i]
+				}
+				usedLive = true
+			}
+		}
 	}
 
 	var semanticSum float64
@@ -77,5 +114,21 @@ func EvaluateNomicEmbedPersian() EmbeddingBenchmarkResult {
 		SampleBenchmarks:    samples,
 		IsQualified:         isQualified,
 		StatutoryDisclaimer: "ارزیابی دقت مدل امبدینگ nomic-embed جهت اطمینان از درک صحیح اصطلاحات بازار سرمایه ایران و پیشگیری از بیش‌برازش معنایی پیش از استخراج فرضیات انجام می‌شود.",
+	}, usedLive
+}
+
+func cosineSimilarity(a, b []float64) (float64, bool) {
+	if len(a) == 0 || len(a) != len(b) {
+		return 0, false
 	}
+	var dot, normA, normB float64
+	for i := range a {
+		dot += a[i] * b[i]
+		normA += a[i] * a[i]
+		normB += b[i] * b[i]
+	}
+	if normA == 0 || normB == 0 {
+		return 0, false
+	}
+	return dot / (math.Sqrt(normA) * math.Sqrt(normB)), true
 }
