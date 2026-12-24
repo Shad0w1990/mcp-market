@@ -1,61 +1,153 @@
-# 🇮🇷 IranMarketMCP ExpertApp
+# IranMarketMCP
 
-> **پلتفرم تخصصی کوانت، دیده‌بان هوشمند، تحلیل بنیادی و تکنیکال بازار سرمایه ایران (بورس و فرابورس)**  
-> *طراحی‌شده بر پایه معماری Zero-Cloud، بدون نشت زمانی (Point-in-Time) و مجهز به دستیار محلی هوش مصنوعی.*
+[![CI](https://github.com/Shad0w1990/mcp-market/actions/workflows/ci.yml/badge.svg)](https://github.com/Shad0w1990/mcp-market/actions/workflows/ci.yml)
 
----
+**IranMarketMCP** is a Go **Model Context Protocol (MCP)** server, **Wails v2** desktop terminal, and optional Python **ML ranking sidecar** for Iran's capital market (**TSETMC** & **Codal**). It runs locally with zero cloud dependency, point-in-time data handling, and optional local LLM integration via **LM Studio**.
 
-## 📚 مستندات و راهنمای جامع سامانه
+> **فارسی:** نسخه و راهنمای فارسی در [پایین همین صفحه](#راهنمای-فارسی) قرار دارد.
 
-برای مطالعه راهنمای دقیق و تفصیلی تمامی صفحات، دکمه‌ها، فرمول‌ها و کاربردهای عملیاتی، سند مرجع زیر را مطالعه فرمایید:
-
-📖 **[دانشنامه و راهنمای جامع صفحات و ماژول‌های سامانه (PAGES_AND_MODULES_MANUAL.md)](file:///d:/GoProjects/mcp-market/docs/PAGES_AND_MODULES_MANUAL.md)**  
-📕 **[کتابچه راهنما و فایل آموزشی PDF (IranMarket_Manual.pdf)](file:///d:/GoProjects/mcp-market/docs/IranMarket_Manual.pdf)** *(۱۹ صفحه، با جلد اختصاصی، استایل‌بندی مدرن و صفحه بندی A4)*
-
-این سند شامل تشریح ۳ مؤلفه اصلی برای تک‌تک ۱۸ صفحه نرم‌افزار است:
-1. **این صفحه چه کارهایی می‌کند؟** (قابلیت‌ها، ورودی‌ها، خروجی‌ها و ابزارها)
-2. **به چه دردی می‌خورد؟** (کاربرد عملیاتی، حل مسئله و سناریوی گام‌به‌گام معامله‌گر)
-3. **چه معنی می‌دهد؟** (دیکشنری تخصصی، فرمول‌ها، متریک‌ها، بازه‌های بحرانی و نشانه‌ها)
+> **Disclaimer:** Research and analytical tooling only. All outputs (including ML rankings) are descriptive and probabilistic — not financial advice or buy/sell signals.
 
 ---
 
-## 🌟 ویژگی‌های کلیدی سامانه
+## Components
 
-- 🏆 **گزینش طلایی (Golden Picks):** غربالگری هوشمند کل بازار بر پایه مدل ترکیبی ۴ عاملی (پول هوشمند ۳۵٪، تکنیکال ۲۵٪، بنیاد ۲۰٪ و قابلیت معامله ۲۰٪) به همراه فیلتر سرسخت صف‌های قفل.
-- ⚡ **دسکتاپ بومی و فوق‌العاده سریع:** طراحی‌شده با Go و Wails/Webview در محیط کاملاً Maximize و بدون اسکرول مزاحم با ناوبری ۲ سطحی.
-- 🤖 **دستیار هوشمند محلی (LM Studio Zero-Cloud):** اتصال بلادرنگ به مدل‌های زبانی متن‌باز (Qwen, DeepSeek) بدون نیاز به اینترنت، مجهز به راستی‌آزمایی ارقام و حالت تمام‌صفحه.
-- ⏳ **موتور قطعی بک‌تست بورس تهران:** شبیه‌سازی کامل ریزساختار بازار، صف‌های خرید و فروش، کارمزد و مالیات، تفکیک دهک‌های ده‌گانه نقدشوندگی (Deciles) و صنایع.
-- 📑 **تحلیل بنیادی کدال (Point-in-Time):** امتیاز سلامت مالی پیوتروسکی (F-Score 0-9)، ارزش ذاتی بنجامین گراهام، حاشیه ایمنی و سنجش کیفیت سود (CFO vs Net Income).
-- 📈 **تحلیل تکنیکال مستقل:** محاسبه دقیق اندیکاتورهای SMA, EMA, RSI, MACD, Bollinger Bands, ATR و آناتومی سایه‌ها و بدنه‌های کندل‌ها.
+| Component | Path | Purpose |
+| --- | --- | --- |
+| MCP Server (`stdio`) | `cmd/mcp-market` | Exposes **27 MCP tools** for TSETMC market data, Codal filings, technical analysis, macro snapshots, event studies, corporate actions, and screening |
+| Desktop App (Wails v2 + React/TS) | `cmd/desktop`, `frontend/` | Native Windows desktop dashboard with local LM Studio assistant, backtest engine, formula lab, and golden screener |
+| Feature Exporter | `cmd/export-features` | Exports deep TSETMC daily panels (up to 4,000 bars) to `ml/data/` for research and model training |
+| ML Sidecar (`stdio` MCP) | `ml/` | Purged walk-forward ranking pipeline (`ridge`, `TinyRankMLP`, `HistGradientBoosting`, `RandomForest`) with SHA-256 verified manifests and ONNX export ([details](ml/README.md)) |
 
 ---
 
-## 🚀 نحوه اجرا و استفاده
+## Quick Start
 
-### نسخه باینری دسکتاپ (آماده اجرا):
-نسخه‌های کامپایل‌شده در پوشه `release/` قرار دارند:
-- **نسخه پرتابل (بدون نیاز به نصب):** [`release/IranMarket-Portable.exe`](file:///d:/GoProjects/mcp-market/release/IranMarket-Portable.exe)
-- **فایل نصب‌کننده استاندارد ویندوز:** [`release/IranMarket-Setup.exe`](file:///d:/GoProjects/mcp-market/release/IranMarket-Setup.exe)
+### Prerequisites
 
-### ساخت از سورس (Build from Source):
-برای کامپایل مجدد نسخه دسکتاپ از فایل بچ آماده استفاده کنید:
+- **Go** `1.26.5` (see [go.mod](go.mod))
+- **Node.js** + `npm` (for frontend development / builds; `frontend/dist/` is pre-committed for `go:embed`)
+- **Wails v2** CLI (optional, only for Windows installer / portable packaging via [build.bat](build.bat))
+- **Python 3** (optional, only for `ml/` pipeline)
+
+### Run the MCP Server
+
 ```powershell
-.\build.bat
+go build -o mcp-market.exe ./cmd/mcp-market
 ```
-یا اجرای دستی:
+
+Example MCP client configuration (`stdio`):
+
+```json
+{
+  "mcpServers": {
+    "iran-market": {
+      "command": "D:\\path\\to\\mcp-market.exe"
+    }
+  }
+}
+```
+
+### Build & Run the Desktop App
+
 ```powershell
 cd frontend
+npm ci
 npm run build
 cd ..
 go build -o iran-market.exe ./cmd/desktop
 ```
 
+Or use [build.bat](build.bat) on Windows (requires Wails CLI) to produce the Setup installer and Portable `.exe` under `release/` (gitignored; publish binaries via **GitHub Releases**).
+
+### Verify (Build & Tests)
+
+```powershell
+go vet ./...
+go test ./...
+cd frontend; npm test
+```
+
 ---
 
-## 📂 ساختار ماژول‌ها و داکیومنت‌ها
+## MCP Tools (27)
 
-- [`docs/PAGES_AND_MODULES_MANUAL.md`](file:///d:/GoProjects/mcp-market/docs/PAGES_AND_MODULES_MANUAL.md): راهنمای کاربری و دانشنامه ۱۸ صفحه.
-- [`docs/golden_screener_architecture.md`](file:///d:/GoProjects/mcp-market/docs/golden_screener_architecture.md): معماری موتور گزینش طلایی و فرمول‌های ۴ عاملی.
-- [`docs/architecture.md`](file:///d:/GoProjects/mcp-market/docs/architecture.md): معماری کلی سیستم و هاب MCP.
-- [`docs/lmstudio_setup.md`](file:///d:/GoProjects/mcp-market/docs/lmstudio_setup.md): راهنمای راه‌اندازی و اتصال سرور محلی LM Studio.
-- [`docs/data_quality.md`](file:///d:/GoProjects/mcp-market/docs/data_quality.md): ضوابط کنترل کیفیت داده و ممیزی عدم نشت زمانی.
+All tools are registered in [internal/server/server.go](internal/server/server.go) over `stdio` JSON-RPC 2.0:
+
+| Category | Tools |
+| --- | --- |
+| **System** | `health_check`, `get_server_info` |
+| **TSETMC Market** | `search_symbols`, `get_market_overview`, `get_market_breadth`, `get_symbol_info`, `get_symbol_price`, `get_symbol_order_book`, `get_symbol_client_type`, `get_symbol_history`, `get_index_history` |
+| **Codal Filings** | `search_codal_disclosures`, `get_codal_disclosure`, `get_codal_financial_reports`, `get_codal_announcement_summary`, `get_codal_company_reports` |
+| **Technical & Screener** | `analyze_symbol_technicals`, `screen_stocks` |
+| **Events & Corporate Actions** | `record_corporate_action`, `list_corporate_actions`, `record_market_event`, `list_market_events`, `get_event_impact` |
+| **Macro & Risk** | `get_macro_snapshot`, `record_macro_override`, `get_asset_macro_sensitivity`, `assess_systemic_risk` |
+
+---
+
+## Documentation
+
+| Document | Topic |
+| --- | --- |
+| [docs/architecture.md](docs/architecture.md) | Modular architecture and MCP hub |
+| [docs/PAGES_AND_MODULES_MANUAL.md](docs/PAGES_AND_MODULES_MANUAL.md) | User manual for all desktop pages and modules (FA) |
+| [docs/IranMarket_Manual.pdf](docs/IranMarket_Manual.pdf) | Illustrated 19-page A4 manual PDF (FA) |
+| [docs/tsetmc_tools.md](docs/tsetmc_tools.md) | TSETMC MCP tools specification |
+| [docs/codal_tools.md](docs/codal_tools.md) | Codal MCP tools specification |
+| [docs/technical_analysis.md](docs/technical_analysis.md) | Technical analysis engine |
+| [docs/desktop_app.md](docs/desktop_app.md) | Desktop application technical guide |
+| [docs/lmstudio_setup.md](docs/lmstudio_setup.md) | Local LM Studio setup & verification |
+| [docs/data_quality.md](docs/data_quality.md) | Data quality and point-in-time governance |
+| [docs/data_sources.md](docs/data_sources.md) | Upstream data sources |
+| [docs/output_contract.md](docs/output_contract.md) | Tool output contract |
+| [ml/README.md](ml/README.md) | ML ranking pipeline & MCP sidecar |
+
+---
+
+## راهنمای فارسی
+
+**پلتفرم تخصصی کوانت، دیده‌بان هوشمند، تحلیل بنیادی و تکنیکال بازار سرمایه ایران (بورس و فرابورس)**  
+*طراحی‌شده بر پایه معماری Zero-Cloud، بدون نشت زمانی (Point-in-Time)، سرور MCP و دستیار محلی هوش مصنوعی.*
+
+### ویژگی‌های کلیدی
+
+- **گزینش طلایی (Golden Picks):** غربالگری هوشمند بازار بر پایه مدل ۴ عاملی (پول هوشمند، تکنیکال، بنیاد و قابلیت معامله) همراه با فیلتر صف‌های قفل.
+- **سرور MCP استاندارد (`stdio`):** ۲۷ ابزار آماده برای داده‌های بازار TSETMC، افشاهای کدال، تحلیل تکنیکال، اقتصاد کلان، رویدادها و غربالگری.
+- **دسکتاپ بومی (Go + Wails v2):** رابط کاربری React/TypeScript با ناوبری دو سطحی و اجرای کاملاً محلی.
+- **دستیار هوشمند محلی (LM Studio Zero-Cloud):** اتصال به مدل‌های متن‌باز محلی (مثل Qwen و DeepSeek) همراه با راستی‌آزمایی ارقام.
+- **موتور بک‌تست بورس تهران:** در نظر گرفتن صف‌های خرید و فروش، کارمزد و مالیات، و تفکیک نقدشوندگی و صنایع.
+- **تحلیل بنیادی کدال (Point-in-Time):** امتیاز پیوتروسکی (F-Score)، ارزش ذاتی گراهام، حاشیه ایمنی و کیفیت سود.
+- **تحلیل تکنیکال مستقل:** محاسبه SMA، EMA، RSI، MACD، Bollinger Bands، ATR و الگوی کندل‌ها.
+- **پایپ‌لاین ML پژوهشی (`ml/`):** رتبه‌بندی purged walk-forward همراه با کنترل نشت زمانی و سرور جانبی MCP.
+
+### مستندات فارسی
+
+- [دانشنامه و راهنمای جامع صفحات و ماژول‌ها](docs/PAGES_AND_MODULES_MANUAL.md)
+- [کتابچه راهنمای PDF (۱۹ صفحه A4)](docs/IranMarket_Manual.pdf)
+- [معماری کلی سامانه و هاب MCP](docs/architecture.md)
+- [راهنمای اتصال به LM Studio](docs/lmstudio_setup.md)
+- [ضوابط کنترل کیفیت داده](docs/data_quality.md)
+
+### ساخت از سورس
+
+```powershell
+.\build.bat
+```
+
+یا به صورت دستی:
+
+```powershell
+cd frontend
+npm ci
+npm run build
+cd ..
+go build -o iran-market.exe ./cmd/desktop
+go build -o mcp-market.exe ./cmd/mcp-market
+```
+
+---
+
+## License
+
+[MIT](LICENSE)
+
