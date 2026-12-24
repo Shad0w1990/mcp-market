@@ -5,6 +5,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+
+	"mcp-market/internal/analysis/limits"
 )
 
 // Signal represents a trading decision generated at day t for execution at day t+1.
@@ -62,6 +64,25 @@ func (e *BacktestEngine) Run(
 		feeModel = DefaultFeeModel()
 	}
 
+	// Daily price bands: either an explicit override from the fee model or the
+	// date-dependent schedule (3% until 2026-12-21; then 5% stocks / 8%
+	// leveraged funds from 2026-12-22, 1 Dey 1405).
+	profile := limits.NormalizeProfile(limits.Profile(req.InstrumentProfile))
+	bandOverride := feeModel.DailyPriceLimitPct > 0
+	audit := ExecutionAudit{
+		PriceBandMode:     "dynamic_schedule",
+		InstrumentProfile: string(profile),
+	}
+	if bandOverride {
+		audit.PriceBandMode = "fee_model_override"
+	}
+	bandForDate := func(date string) float64 {
+		if bandOverride {
+			return feeModel.DailyPriceLimitPct
+		}
+		return limits.BandPct(date, profile)
+	}
+
 	// Filter universe by req.Symbols when explicitly specified
 	activeBars := bars
 	if len(req.Symbols) > 0 {
@@ -95,6 +116,24 @@ func (e *BacktestEngine) Run(
 		sort.Slice(sorted, func(i, j int) bool {
 			return sorted[i].Date < sorted[j].Date
 		})
+		// Normalize daily limits: fill missing limits from the scheduled band
+		// for each bar's date; an explicit fee-model override replaces both.
+		for i := range sorted {
+			b := &sorted[i]
+			if b.PrevClose <= 0 {
+				continue
+			}
+			band := bandForDate(b.Date)
+			if band <= 0 {
+				continue
+			}
+			if bandOverride || b.UpperLimit <= 0 {
+				b.UpperLimit = b.PrevClose * (1 + band)
+			}
+			if bandOverride || b.LowerLimit <= 0 {
+				b.LowerLimit = b.PrevClose * (1 - band)
+			}
+		}
 		activeBars[sym] = sorted
 	}
 
@@ -184,6 +223,7 @@ func (e *BacktestEngine) Run(
 				if req.EnforceSuspension {
 					if bar.IsSuspended || bar.Volume == 0 || bar.TradesCount == 0 {
 						// Symbol suspended today: cannot execute
+						audit.OrdersBlockedBySuspension++
 						continue
 					}
 				}
@@ -197,6 +237,11 @@ func (e *BacktestEngine) Run(
 				}
 
 				if sig.Side == TradeSideBuy {
+					// Regime filter: skip opening new positions on flagged high-stress dates.
+					if req.BlockedEntryDates != nil && req.BlockedEntryDates[currentDate] {
+						audit.OrdersBlockedByRegime++
+						continue
+					}
 					// Check if already held or at max capacity
 					if _, alreadyHeld := positions[sig.Symbol]; alreadyHeld {
 						continue
@@ -209,6 +254,7 @@ func (e *BacktestEngine) Run(
 					if req.EnforceLimitLocks && bar.UpperLimit > 0 {
 						if bar.Close >= bar.UpperLimit-1e-2 && bar.Low >= bar.UpperLimit-1e-2 {
 							// Locked in Upper Limit: BUY orders cannot be filled
+							audit.OrdersBlockedByUpperLock++
 							continue
 						}
 					}
@@ -274,6 +320,7 @@ func (e *BacktestEngine) Run(
 					if req.EnforceLimitLocks && bar.LowerLimit > 0 {
 						if bar.Close <= bar.LowerLimit+1e-2 && bar.High <= bar.LowerLimit+1e-2 {
 							// Locked in Lower Limit: SELL orders cannot be filled
+							audit.OrdersBlockedByLowerLock++
 							continue
 						}
 					}
@@ -436,6 +483,7 @@ func (e *BacktestEngine) Run(
 		Trades:              executedTrades,
 		SectorBreakdown:     sectorBreakdown,
 		LiquidityBreakdown:  liquidityBreakdown,
+		ExecutionAudit:      audit,
 		StatutoryDisclaimer: StatutoryDisclaimer,
 	}, nil
 }

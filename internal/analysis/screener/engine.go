@@ -111,7 +111,10 @@ func (e *Engine) Screen(universe []SymbolData, cfg ScreenerConfig) (*ScreeningRe
 	}
 
 	// 2. Ranking Pass
-	ranked := e.rankSymbols(passed, cfg.Ranking)
+	ranked := e.rankSymbols(passed, cfg.Ranking, cfg.Normalization)
+	if cfg.TopN > 0 && len(ranked) > cfg.TopN {
+		ranked = ranked[:cfg.TopN]
+	}
 
 	return &ScreeningResult{
 		Timestamp:           now,
@@ -125,10 +128,16 @@ func (e *Engine) Screen(universe []SymbolData, cfg ScreenerConfig) (*ScreeningRe
 	}, nil
 }
 
-// rankSymbols computes Min-Max normalization and composite scores across ranking factors.
-func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor) []RankedSymbol {
+// rankSymbols computes factor normalization (minmax, winsorized 5-95%, or percentile rank)
+// and composite scores over each symbol's available (non-missing) factors.
+func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor, normMode string) []RankedSymbol {
 	if len(passed) == 0 {
 		return []RankedSymbol{}
+	}
+
+	mode := strings.ToLower(strings.TrimSpace(normMode))
+	if mode == "" {
+		mode = "minmax"
 	}
 
 	// If no ranking factors specified, fallback to ranking by trade value descending
@@ -141,57 +150,90 @@ func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor) []Ran
 
 	// Prepare data storage per symbol
 	type intermediateScore struct {
-		sym           SymbolData
-		rawValues     map[string]float64
-		factorDetails map[string]FactorScoreDetail
-		composite     float64
+		sym            SymbolData
+		factorDetails  map[string]FactorScoreDetail
+		missingFactors []string
+		availableW     float64
+		composite      float64
 	}
 
 	intermediates := make([]intermediateScore, len(passed))
 	for i, s := range passed {
 		intermediates[i] = intermediateScore{
 			sym:           s,
-			rawValues:     make(map[string]float64),
 			factorDetails: make(map[string]FactorScoreDetail),
 		}
 	}
 
-	// Compute min and max per factor across the passed universe
-	totalWeight := 0.0
+	configuredTotalW := 0.0
 	for _, factor := range activeFactors {
 		field := strings.ToLower(strings.TrimSpace(factor.Field))
 		weight := math.Abs(factor.Weight)
-		if weight == 0 {
+		if field == "" || weight == 0 {
 			continue
 		}
-		totalWeight += weight
+		configuredTotalW += weight
 
-		minVal := math.MaxFloat64
-		maxVal := -math.MaxFloat64
+		validIdx := make([]int, 0, len(intermediates))
+		validVals := make([]float64, 0, len(intermediates))
+		rawByIdx := make([]float64, len(intermediates))
+		hasVal := make([]bool, len(intermediates))
 
 		for i := range intermediates {
+			if isFieldMissingOrWarmup(intermediates[i].sym.MissingOrWarmup, field) {
+				continue
+			}
 			v, _, exists := extractMetricValue(intermediates[i].sym, field)
 			if !exists || math.IsNaN(v) || math.IsInf(v, 0) {
-				v = 0.0
+				continue
 			}
-			intermediates[i].rawValues[field] = v
-			if v < minVal {
-				minVal = v
-			}
-			if v > maxVal {
-				maxVal = v
-			}
+			rawByIdx[i] = v
+			hasVal[i] = true
+			validIdx = append(validIdx, i)
+			validVals = append(validVals, v)
 		}
 
-		// Normalize across universe
+		// Record missing factors without inventing a fake 0.0 score.
 		for i := range intermediates {
-			val := intermediates[i].rawValues[field]
+			if !hasVal[i] {
+				intermediates[i].missingFactors = append(intermediates[i].missingFactors, field)
+			}
+		}
+		if len(validIdx) == 0 {
+			continue
+		}
+
+		sorted := append([]float64(nil), validVals...)
+		sort.Float64s(sorted)
+
+		minVal := sorted[0]
+		maxVal := sorted[len(sorted)-1]
+		if mode == "winsorized" && len(sorted) >= 4 {
+			minVal = linearQuantile(sorted, 0.05)
+			maxVal = linearQuantile(sorted, 0.95)
+		}
+
+		for _, i := range validIdx {
+			val := rawByIdx[i]
 			var normalized float64
-			if maxVal == minVal {
-				// No variance across universe: give neutral 0.5 score
+			switch {
+			case maxVal == minVal:
 				normalized = 0.5
-			} else {
-				ratio := (val - minVal) / (maxVal - minVal)
+			case mode == "percentile":
+				normalized = percentileRank(sorted, val)
+				if !factor.HigherIsBetter {
+					normalized = 1.0 - normalized
+				}
+			default:
+				clipped := val
+				if mode == "winsorized" {
+					if clipped < minVal {
+						clipped = minVal
+					} else if clipped > maxVal {
+						clipped = maxVal
+					}
+				}
+				ratio := (clipped - minVal) / (maxVal - minVal)
 				if factor.HigherIsBetter {
 					normalized = ratio
 				} else {
@@ -199,7 +241,6 @@ func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor) []Ran
 				}
 			}
 
-			// Clamp normalized between 0.0 and 1.0
 			if normalized < 0.0 {
 				normalized = 0.0
 			} else if normalized > 1.0 {
@@ -207,6 +248,7 @@ func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor) []Ran
 			}
 
 			weightedScore := normalized * weight
+			intermediates[i].availableW += weight
 			intermediates[i].factorDetails[field] = FactorScoreDetail{
 				Field:          field,
 				RawValue:       val,
@@ -218,17 +260,21 @@ func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor) []Ran
 		}
 	}
 
-	if totalWeight == 0 {
-		totalWeight = 1.0
+	if configuredTotalW == 0 {
+		configuredTotalW = 1.0
 	}
 
-	// Calculate final composite score
+	// Calculate final composite score over available weights (missing factors excluded).
 	for i := range intermediates {
+		if intermediates[i].availableW <= 0 {
+			intermediates[i].composite = 0
+			continue
+		}
 		sumWeighted := 0.0
 		for _, det := range intermediates[i].factorDetails {
 			sumWeighted += det.WeightedScore
 		}
-		intermediates[i].composite = sumWeighted / totalWeight
+		intermediates[i].composite = sumWeighted / intermediates[i].availableW
 	}
 
 	// Deterministic Sort:
@@ -248,7 +294,6 @@ func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor) []Ran
 	// Build ranked outputs
 	results := make([]RankedSymbol, len(intermediates))
 	for rankIdx, item := range intermediates {
-		// Populate all raw metrics for display
 		rawSnap := make(map[string]float64)
 		for k, v := range item.sym.Metrics {
 			rawSnap[k] = v
@@ -262,6 +307,7 @@ func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor) []Ran
 		rawSnap["value"] = item.sym.Value
 		rawSnap["trades_count"] = float64(item.sym.TradesCount)
 
+		coverage := math.Round((item.availableW/configuredTotalW)*10000) / 10000
 		results[rankIdx] = RankedSymbol{
 			Rank:           rankIdx + 1,
 			Symbol:         item.sym.Symbol,
@@ -271,13 +317,61 @@ func (e *Engine) rankSymbols(passed []SymbolData, factors []RankingFactor) []Ran
 			LastPrice:      item.sym.LastPrice,
 			PriceChangePct: item.sym.PriceChangePct,
 			TradeValue:     item.sym.Value,
-			CompositeScore: math.Round(item.composite*10000) / 10000, // 4 decimal places
+			CompositeScore: math.Round(item.composite*10000) / 10000,
+			FactorCoverage: coverage,
+			MissingFactors: item.missingFactors,
 			FactorScores:   item.factorDetails,
 			RawMetrics:     rawSnap,
 		}
 	}
 
 	return results
+}
+
+func linearQuantile(sorted []float64, q float64) float64 {
+	n := len(sorted)
+	if n == 0 {
+		return 0
+	}
+	if n == 1 || q <= 0 {
+		return sorted[0]
+	}
+	if q >= 1 {
+		return sorted[n-1]
+	}
+	pos := q * float64(n-1)
+	lo := int(math.Floor(pos))
+	hi := int(math.Ceil(pos))
+	if lo == hi {
+		return sorted[lo]
+	}
+	return sorted[lo] + (pos-float64(lo))*(sorted[hi]-sorted[lo])
+}
+
+func percentileRank(sorted []float64, val float64) float64 {
+	n := len(sorted)
+	if n <= 1 {
+		return 0.5
+	}
+	less := 0
+	equal := 0
+	for _, x := range sorted {
+		if x < val {
+			less++
+		} else if x == val {
+			equal++
+		} else {
+			break
+		}
+	}
+	return (float64(less) + 0.5*float64(maxInt(equal-1, 0))) / float64(n-1)
+}
+
+func maxInt(a, b int) int {
+	if a > b {
+		return a
+	}
+	return b
 }
 
 // evaluateNumericalFilter checks a number against a criterion operator.

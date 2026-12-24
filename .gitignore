@@ -28,3 +28,9 @@ probe_findings.json
 research_probe.py
 .playwright-mcp/
 release/
+
+# ML pipeline data & model artifacts
+ml/data/
+ml/artifacts/
+**/__pycache__/
+*.pyc

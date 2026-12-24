@@ -356,6 +356,44 @@ func (p *LiveProvider) GetSnapshot(ctx context.Context) (*MacroSnapshot, error) 
 		liveIDs["INFLATION_CPI"] = true
 	}
 
+	// Apply user-verified local manual overrides only when live data is absent.
+	if ovStore, ovErr := SharedOverrideStore(); ovErr == nil {
+		for id, ov := range ovStore.Snapshot() {
+			if liveIDs[id] {
+				continue
+			}
+			ind, exists := byID[id]
+			if !exists {
+				continue
+			}
+			ind.Value = math.Round(ov.Value*100) / 100
+			if ov.PreviousValue > 0 {
+				ind.PreviousValue = math.Round(ov.PreviousValue*100) / 100
+				ind.ChangePct = math.Round(((ind.Value-ind.PreviousValue)/ind.PreviousValue)*10000) / 100
+			} else {
+				ind.ChangePct = 0
+			}
+			if ov.Unit != "" {
+				ind.Unit = ov.Unit
+			}
+			ind.PublishedAt = ov.PublishedAt
+			ind.TradingSessionEffective = CalculateTradingSessionEffective(ov.PublishedAt, 12, 30)
+			src := ov.SourceName
+			if src == "" {
+				src = ov.SourceURL
+			}
+			ind.Source = src + " (ثبت دستی)"
+			ind.IsAvailable = true
+			ind.IsStale = false
+			ind.IsManual = true
+			if ov.Note != "" {
+				ind.Notes = ov.Note
+			}
+			byID[id] = ind
+			sourceSet["manual_override"] = true
+		}
+	}
+
 	ordered := make([]MacroIndicator, 0, len(canonicalIndicatorOrder))
 	keys := make([]string, 0, len(canonicalIndicatorOrder))
 	for _, id := range canonicalIndicatorOrder {
@@ -440,6 +478,8 @@ func (p *LiveProvider) GetHistory(ctx context.Context, indicatorID string, limit
 			IndicatorID: matchedInd.ID,
 			Name:        matchedInd.Name,
 			Unit:        matchedInd.Unit,
+			Source:      matchedInd.Source,
+			IsSynthetic: false,
 			Points:      out,
 		}, nil
 	}

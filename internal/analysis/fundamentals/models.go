@@ -8,9 +8,9 @@ import (
 type SheetType string
 
 const (
-	SheetBalanceSheet   SheetType = "balance_sheet"
+	SheetBalanceSheet    SheetType = "balance_sheet"
 	SheetIncomeStatement SheetType = "income_statement"
-	SheetCashFlow       SheetType = "cash_flow"
+	SheetCashFlow        SheetType = "cash_flow"
 )
 
 // ReportMetadata contains provenance and identification for a Codal financial disclosure.
@@ -49,12 +49,12 @@ type LineItem struct {
 type QualityFlagType string
 
 const (
-	FlagBalanceSheetUnbalanced QualityFlagType = "BALANCE_SHEET_UNBALANCED"
-	FlagGrossProfitMismatch    QualityFlagType = "GROSS_PROFIT_MISMATCH"
+	FlagBalanceSheetUnbalanced  QualityFlagType = "BALANCE_SHEET_UNBALANCED"
+	FlagGrossProfitMismatch     QualityFlagType = "GROSS_PROFIT_MISMATCH"
 	FlagOperatingProfitMismatch QualityFlagType = "OPERATING_PROFIT_MISMATCH"
-	FlagNetIncomeMismatch      QualityFlagType = "NET_INCOME_MISMATCH"
-	FlagScaleAnomaly           QualityFlagType = "SCALE_ANOMALY"
-	FlagMissingEssentialItem   QualityFlagType = "MISSING_ESSENTIAL_ITEM"
+	FlagNetIncomeMismatch       QualityFlagType = "NET_INCOME_MISMATCH"
+	FlagScaleAnomaly            QualityFlagType = "SCALE_ANOMALY"
+	FlagMissingEssentialItem    QualityFlagType = "MISSING_ESSENTIAL_ITEM"
 )
 
 // QualityFlag records auditing results and consistency check warnings.
@@ -71,10 +71,10 @@ type QualityFlag struct {
 type ParsedReport struct {
 	Metadata     ReportMetadata      `json:"metadata"`
 	Items        []LineItem          `json:"items"`
-	ItemMap      map[string]*float64 `json:"item_map"`      // canonicalKey -> ValueRials
-	RawItemMap   map[string]*float64 `json:"raw_item_map"`  // canonicalKey -> RawValue
+	ItemMap      map[string]*float64 `json:"item_map"`     // canonicalKey -> ValueRials
+	RawItemMap   map[string]*float64 `json:"raw_item_map"` // canonicalKey -> RawValue
 	QualityFlags []QualityFlag       `json:"quality_flags"`
-	IsValid      bool                `json:"is_valid"`      // true if no blocking ERROR flags
+	IsValid      bool                `json:"is_valid"` // true if no blocking ERROR flags
 }
 
 // GetItem returns the normalized value in Rials for a given canonical key, or nil if missing.

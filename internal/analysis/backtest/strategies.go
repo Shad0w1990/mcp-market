@@ -8,8 +8,10 @@ import (
 // SMACrossoverStrategy generates signals on moving average crosses.
 type SMACrossoverStrategy struct{}
 
-func (s *SMACrossoverStrategy) ID() string   { return "sma_crossover" }
-func (s *SMACrossoverStrategy) Name() string { return "تقاطع میانگین‌های متحرک (SMA Crossover)" }
+func (s *SMACrossoverStrategy) ID() string { return "sma_crossover" }
+func (s *SMACrossoverStrategy) Name() string {
+	return "تقاطع میانگین‌های متحرک (SMA Crossover)"
+}
 
 func (s *SMACrossoverStrategy) GenerateSignals(
 	currentDate string,
@@ -36,8 +38,8 @@ func (s *SMACrossoverStrategy) GenerateSignals(
 
 		// Calculate SMA today (barList[n-1]) and yesterday (barList[n-2])
 		n := len(barList)
-		fastToday := calculateSMA(barList[n-fastPeriod:n])
-		slowToday := calculateSMA(barList[n-slowPeriod:n])
+		fastToday := calculateSMA(barList[n-fastPeriod : n])
+		slowToday := calculateSMA(barList[n-slowPeriod : n])
 		fastYest := calculateSMA(barList[n-fastPeriod-1 : n-1])
 		slowYest := calculateSMA(barList[n-slowPeriod-1 : n-1])
 
@@ -66,8 +68,10 @@ func (s *SMACrossoverStrategy) GenerateSignals(
 // RSIReversalStrategy generates signals on RSI oversold/overbought reversals.
 type RSIReversalStrategy struct{}
 
-func (s *RSIReversalStrategy) ID() string   { return "rsi_reversal" }
-func (s *RSIReversalStrategy) Name() string { return "استراتژی بازگشتی RSI (Oversold/Overbought)" }
+func (s *RSIReversalStrategy) ID() string { return "rsi_reversal" }
+func (s *RSIReversalStrategy) Name() string {
+	return "استراتژی بازگشتی RSI (Oversold/Overbought)"
+}
 
 func (s *RSIReversalStrategy) GenerateSignals(
 	currentDate string,
@@ -125,8 +129,10 @@ func (s *RSIReversalStrategy) GenerateSignals(
 // BuyerPowerMomentumStrategy generates signals based on institutional/individual buyer power.
 type BuyerPowerMomentumStrategy struct{}
 
-func (s *BuyerPowerMomentumStrategy) ID() string   { return "buyer_power_momentum" }
-func (s *BuyerPowerMomentumStrategy) Name() string { return "سرانه قدرت خریدار حقیقی و مومنتوم حجم" }
+func (s *BuyerPowerMomentumStrategy) ID() string { return "buyer_power_momentum" }
+func (s *BuyerPowerMomentumStrategy) Name() string {
+	return "سرانه قدرت خریدار حقیقی و مومنتوم حجم"
+}
 
 func (s *BuyerPowerMomentumStrategy) GenerateSignals(
 	currentDate string,
@@ -242,16 +248,16 @@ func calculateRSI(bars []DailyBar, period int) float64 {
 
 // GetAvailableStrategies returns metadata on all deterministic built-in strategies.
 func GetAvailableStrategies() []struct {
-	ID          string                 `json:"id"`
-	Name        string                 `json:"name"`
-	Description string                 `json:"description"`
-	DefaultParams map[string]float64  `json:"default_params"`
+	ID            string             `json:"id"`
+	Name          string             `json:"name"`
+	Description   string             `json:"description"`
+	DefaultParams map[string]float64 `json:"default_params"`
 } {
 	return []struct {
-		ID          string                 `json:"id"`
-		Name        string                 `json:"name"`
-		Description string                 `json:"description"`
-		DefaultParams map[string]float64  `json:"default_params"`
+		ID            string             `json:"id"`
+		Name          string             `json:"name"`
+		Description   string             `json:"description"`
+		DefaultParams map[string]float64 `json:"default_params"`
 	}{
 		{
 			ID:          "sma_crossover",

@@ -20,10 +20,10 @@ type Store interface {
 type MemoryStore struct {
 	mu           sync.RWMutex
 	nextID       int64
-	reports      map[int64]*ParsedReport       // id -> report
-	byTracing    map[int64]*ParsedReport       // tracingNo -> report
-	bySymbol     map[string][]*ParsedReport    // symbol -> slice of reports sorted by publish datetime
-	qualityFlags map[int64][]QualityFlag       // reportID -> flags
+	reports      map[int64]*ParsedReport    // id -> report
+	byTracing    map[int64]*ParsedReport    // tracingNo -> report
+	bySymbol     map[string][]*ParsedReport // symbol -> slice of reports sorted by publish datetime
+	qualityFlags map[int64][]QualityFlag    // reportID -> flags
 }
 
 // NewMemoryStore initializes a new MemoryStore.

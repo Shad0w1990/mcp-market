@@ -36,15 +36,15 @@ type ClientOptions struct {
 	MaxConcurrent  int
 
 	// Cache TTLs
-	SearchTTL        time.Duration
-	OverviewTTL      time.Duration
-	InfoTTL          time.Duration
-	PriceTTL         time.Duration
-	OrderBookTTL     time.Duration
-	ClientTypeTTL    time.Duration
-	HistoryTTL       time.Duration
-	MarketWatchTTL   time.Duration
-	StaticDataTTL    time.Duration
+	SearchTTL      time.Duration
+	OverviewTTL    time.Duration
+	InfoTTL        time.Duration
+	PriceTTL       time.Duration
+	OrderBookTTL   time.Duration
+	ClientTypeTTL  time.Duration
+	HistoryTTL     time.Duration
+	MarketWatchTTL time.Duration
+	StaticDataTTL  time.Duration
 }
 
 // DefaultClientOptions returns robust defaults for TSETMC interaction.
@@ -77,18 +77,19 @@ type Client struct {
 	limiter    *ratelimit.Limiter
 
 	// Typed Caches
-	searchCache        *cache.Cache[SearchSymbolsOutput]
-	overviewCache      *cache.Cache[MarketOverviewOutput]
-	infoCache          *cache.Cache[SymbolInfoOutput]
-	priceCache         *cache.Cache[SymbolPriceOutput]
-	orderBookCache     *cache.Cache[OrderBookOutput]
-	clientTypeCache    *cache.Cache[ClientTypeOutput]
-	historyCache       *cache.Cache[SymbolHistoryOutput]
-	insCodeMap         *cache.Cache[string] // Symbol -> InsCode
-	sectorMapCache     *cache.Cache[map[string]string]
-	marketWatchCache     *cache.Cache[MarketWatchOutput]
-	clientTypeAllCache   *cache.Cache[map[string]ClientTypeAllItem]
-	clientTypeHistCache  *cache.Cache[map[string]ClientTypeAllItem]
+	searchCache         *cache.Cache[SearchSymbolsOutput]
+	overviewCache       *cache.Cache[MarketOverviewOutput]
+	infoCache           *cache.Cache[SymbolInfoOutput]
+	priceCache          *cache.Cache[SymbolPriceOutput]
+	orderBookCache      *cache.Cache[OrderBookOutput]
+	clientTypeCache     *cache.Cache[ClientTypeOutput]
+	historyCache        *cache.Cache[SymbolHistoryOutput]
+	indexHistoryCache   *cache.Cache[IndexHistoryOutput]
+	insCodeMap          *cache.Cache[string] // Symbol -> InsCode
+	sectorMapCache      *cache.Cache[map[string]string]
+	marketWatchCache    *cache.Cache[MarketWatchOutput]
+	clientTypeAllCache  *cache.Cache[map[string]ClientTypeAllItem]
+	clientTypeHistCache *cache.Cache[map[string]ClientTypeAllItem]
 }
 
 // NewClient creates a new TSETMC API Client.
@@ -128,18 +129,19 @@ func NewClient(opts ClientOptions) *Client {
 	limiter := ratelimit.NewLimiter(opts.RateLimitRPS, opts.Burst, opts.MaxConcurrent)
 
 	return &Client{
-		opts:               opts,
-		httpClient:         httpClient,
-		limiter:            limiter,
-		searchCache:        cache.New[SearchSymbolsOutput](),
-		overviewCache:      cache.New[MarketOverviewOutput](),
-		infoCache:          cache.New[SymbolInfoOutput](),
-		priceCache:         cache.New[SymbolPriceOutput](),
-		orderBookCache:     cache.New[OrderBookOutput](),
-		clientTypeCache:    cache.New[ClientTypeOutput](),
-		historyCache:       cache.New[SymbolHistoryOutput](),
-		insCodeMap:         cache.New[string](),
-		sectorMapCache:     cache.New[map[string]string](),
+		opts:                opts,
+		httpClient:          httpClient,
+		limiter:             limiter,
+		searchCache:         cache.New[SearchSymbolsOutput](),
+		overviewCache:       cache.New[MarketOverviewOutput](),
+		infoCache:           cache.New[SymbolInfoOutput](),
+		priceCache:          cache.New[SymbolPriceOutput](),
+		orderBookCache:      cache.New[OrderBookOutput](),
+		clientTypeCache:     cache.New[ClientTypeOutput](),
+		historyCache:        cache.New[SymbolHistoryOutput](),
+		indexHistoryCache:   cache.New[IndexHistoryOutput](),
+		insCodeMap:          cache.New[string](),
+		sectorMapCache:      cache.New[map[string]string](),
 		marketWatchCache:    cache.New[MarketWatchOutput](),
 		clientTypeAllCache:  cache.New[map[string]ClientTypeAllItem](),
 		clientTypeHistCache: cache.New[map[string]ClientTypeAllItem](),
@@ -171,6 +173,9 @@ func (c *Client) ClearCache() {
 	}
 	if c.historyCache != nil {
 		c.historyCache.Clear()
+	}
+	if c.indexHistoryCache != nil {
+		c.indexHistoryCache.Clear()
 	}
 	if c.insCodeMap != nil {
 		c.insCodeMap.Clear()
@@ -215,6 +220,9 @@ func (c *Client) PurgeExpired() int {
 	}
 	if c.historyCache != nil {
 		purged += c.historyCache.PurgeExpired()
+	}
+	if c.indexHistoryCache != nil {
+		purged += c.indexHistoryCache.PurgeExpired()
 	}
 	if c.insCodeMap != nil {
 		purged += c.insCodeMap.PurgeExpired()
@@ -466,7 +474,7 @@ func (c *Client) GetMarketOverview(ctx context.Context, marketId int) (*MarketOv
 	}
 
 	indices := make([]IndexItem, 0, len(raw.IndexB1))
-	var overallIndex, overallChange, overallPct, equalWeighted, equalWeightedChange *float64
+	var overallIndex, overallChange, overallPct, equalWeighted, equalWeightedChange, equalWeightedPct *float64
 	var latestTime string
 
 	for _, item := range raw.IndexB1 {
@@ -502,23 +510,26 @@ func (c *Client) GetMarketOverview(ctx context.Context, marketId int) (*MarketOv
 			if equalWeighted == nil {
 				v := item.XDrNivJIdx0
 				ch := item.IndexChange
+				pct := item.XVarIdxJRfV
 				equalWeighted = &v
 				equalWeightedChange = &ch
+				equalWeightedPct = &pct
 			}
 		}
 	}
 
 	out := MarketOverviewOutput{
-		MarketID:                  marketId,
-		MarketName:                marketName,
-		SessionState:              nil,
-		OverallIndex:              overallIndex,
-		OverallIndexChange:        overallChange,
-		OverallIndexChangePercent: overallPct,
-		EqualWeightedIndex:        equalWeighted,
-		EqualWeightedIndexChange:  equalWeightedChange,
-		Indices:                   indices,
-		CoverageDescription:       "Primary benchmark broad-market index series",
+		MarketID:                        marketId,
+		MarketName:                      marketName,
+		SessionState:                    nil,
+		OverallIndex:                    overallIndex,
+		OverallIndexChange:              overallChange,
+		OverallIndexChangePercent:       overallPct,
+		EqualWeightedIndex:              equalWeighted,
+		EqualWeightedIndexChange:        equalWeightedChange,
+		EqualWeightedIndexChangePercent: equalWeightedPct,
+		Indices:                         indices,
+		CoverageDescription:             "Primary benchmark broad-market index series",
 		Meta: MetaInfo{
 			Source:      "cdn.tsetmc.com/api/Index/GetIndexB1LastAll/SelectedIndexes",
 			FetchedAt:   time.Now().UTC().Format(time.RFC3339),
@@ -533,6 +544,101 @@ func (c *Client) GetMarketOverview(ctx context.Context, marketId int) (*MarketOv
 
 	c.overviewCache.Set(cacheKey, out, c.opts.OverviewTTL)
 	return &out, nil
+}
+
+// GetIndexHistory returns daily historical bars for a TSETMC index sorted ascending by date.
+// If limit is 0, all returned history is included (capped at 5000 bars).
+func (c *Client) GetIndexHistory(ctx context.Context, insCode string, limit int) (*IndexHistoryOutput, error) {
+	code := strings.TrimSpace(insCode)
+	if code == "" {
+		code = IndexInsCodeOverall
+	}
+	if limit < 0 {
+		limit = 0
+	}
+	if limit > 5000 {
+		limit = 5000
+	}
+
+	cacheKey := fmt.Sprintf("idx_%s", code)
+	var full IndexHistoryOutput
+	if cached, age, found := c.indexHistoryCache.Get(cacheKey); found {
+		full = cached
+		full.Meta.IsCached = true
+		full.Meta.CacheAgeSec = age
+	} else {
+		endpoint := fmt.Sprintf("/api/Index/GetIndexB2History/%s", code)
+		body, err := c.doRequest(ctx, endpoint)
+		if err != nil {
+			return nil, err
+		}
+		var raw RawIndexB2Response
+		if err := json.Unmarshal(body, &raw); err != nil {
+			return nil, fmt.Errorf("failed to parse index history JSON: %w", err)
+		}
+		records := make([]IndexHistoryRecord, 0, len(raw.IndexB2))
+		for _, item := range raw.IndexB2 {
+			if item.DEven <= 0 || item.XNivInuClMresIb <= 0 {
+				continue
+			}
+			gregDate := fmt.Sprintf("%04d-%02d-%02d", item.DEven/10000, (item.DEven%10000)/100, item.DEven%100)
+			tGreg, err := time.Parse("2006-01-02", gregDate)
+			if err != nil {
+				continue
+			}
+			jy, jm, jd := normalizer.GregorianToJalali(tGreg)
+			high := item.XNivInuPhMresIb
+			if high <= 0 {
+				high = item.XNivInuClMresIb
+			}
+			low := item.XNivInuPbMresIb
+			if low <= 0 {
+				low = item.XNivInuClMresIb
+			}
+			records = append(records, IndexHistoryRecord{
+				DateShamsi:    fmt.Sprintf("%04d/%02d/%02d", jy, jm, jd),
+				DateGregorian: gregDate,
+				DateRaw:       item.DEven,
+				Close:         item.XNivInuClMresIb,
+				High:          high,
+				Low:           low,
+			})
+		}
+		sort.Slice(records, func(i, j int) bool {
+			return records[i].DateRaw < records[j].DateRaw
+		})
+		full = IndexHistoryOutput{
+			InsCode:         code,
+			ReturnedRecords: len(records),
+			SortOrder:       "ascending_by_date",
+			Records:         records,
+			Meta: MetaInfo{
+				Source:     "cdn.tsetmc.com/api/Index/GetIndexB2History",
+				FetchedAt:  time.Now().UTC().Format(time.RFC3339),
+				PriceUnit:  "POINTS",
+				VolumeUnit: "NONE",
+				ValueUnit:  "NONE",
+			},
+		}
+		c.indexHistoryCache.Set(cacheKey, full, c.opts.HistoryTTL)
+	}
+
+	recs := full.Records
+	if limit > 0 && len(recs) > limit {
+		recs = recs[len(recs)-limit:]
+	} else {
+		cp := make([]IndexHistoryRecord, len(recs))
+		copy(cp, recs)
+		recs = cp
+	}
+	if len(recs) > 0 {
+		lastDate := recs[len(recs)-1].DateGregorian
+		full.Meta.MarketDate = &lastDate
+	}
+	full.RequestedLimit = limit
+	full.ReturnedRecords = len(recs)
+	full.Records = recs
+	return &full, nil
 }
 
 // GetSymbolInfo returns instrument profile, classification, and static trading parameters.
@@ -969,7 +1075,23 @@ func (c *Client) GetRawSymbolHistory(ctx context.Context, insCode, knownSymbol s
 	return c.getSymbolHistoryInternal(ctx, insCode, knownSymbol, limit)
 }
 
+// maxDeepHistoryBars caps GetRawSymbolHistoryDeep. TSETMC serves the full daily
+// series from one endpoint, so multi-year ML datasets need a far larger window
+// than the 300-bar limit kept for interactive tool responses.
+const maxDeepHistoryBars = 4000
+
+// GetRawSymbolHistoryDeep fetches up to maxDeepHistoryBars daily bars for
+// offline dataset building (ML feature export). Interactive tools must keep
+// using GetRawSymbolHistory so response sizes stay bounded.
+func (c *Client) GetRawSymbolHistoryDeep(ctx context.Context, insCode, knownSymbol string, limit int) (*SymbolHistoryOutput, error) {
+	return c.getSymbolHistoryCapped(ctx, insCode, knownSymbol, limit, maxDeepHistoryBars)
+}
+
 func (c *Client) getSymbolHistoryInternal(ctx context.Context, symbolOrInsCode, knownSymbol string, limit int) (*SymbolHistoryOutput, error) {
+	return c.getSymbolHistoryCapped(ctx, symbolOrInsCode, knownSymbol, limit, 300)
+}
+
+func (c *Client) getSymbolHistoryCapped(ctx context.Context, symbolOrInsCode, knownSymbol string, limit, maxLimit int) (*SymbolHistoryOutput, error) {
 	insCode, err := c.ResolveInsCode(ctx, symbolOrInsCode)
 	if err != nil {
 		return nil, err
@@ -978,8 +1100,8 @@ func (c *Client) getSymbolHistoryInternal(ctx context.Context, symbolOrInsCode, 
 	if limit <= 0 {
 		limit = 30
 	}
-	if limit > 300 {
-		limit = 300
+	if limit > maxLimit {
+		limit = maxLimit
 	}
 
 	cacheKey := fmt.Sprintf("%s_%d", insCode, limit)

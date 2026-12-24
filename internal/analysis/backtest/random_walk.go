@@ -4,16 +4,32 @@ import (
 	"math"
 	"math/rand"
 	"time"
+
+	"mcp-market/internal/analysis/limits"
 )
 
 // GenerateRandomWalkUniverse generates synthetic price and volume data for negative control testing.
 // It uses a geometric Brownian motion with specified seed for 100% deterministic reproducibility.
+// Daily price limits follow the date-dependent TSE schedule (±3% until 2026-12-21, then ±5% for stocks).
 func GenerateRandomWalkUniverse(
 	symbols []string,
 	numDays int,
 	startPrice float64,
 	annualVolatility float64,
 	seed int64,
+) map[string][]DailyBar {
+	return GenerateRandomWalkUniverseWithProfile(symbols, numDays, startPrice, annualVolatility, seed, limits.ProfileStandard)
+}
+
+// GenerateRandomWalkUniverseWithProfile is like GenerateRandomWalkUniverse but applies the
+// daily band of the given instrument profile: standard (3% then 5%) or leveraged (3% then 8%).
+func GenerateRandomWalkUniverseWithProfile(
+	symbols []string,
+	numDays int,
+	startPrice float64,
+	annualVolatility float64,
+	seed int64,
+	profile limits.Profile,
 ) map[string][]DailyBar {
 	if len(symbols) == 0 {
 		symbols = []string{"SYMB_RW_1", "SYMB_RW_2", "SYMB_RW_3", "SYMB_RW_4", "SYMB_RW_5"}
@@ -51,13 +67,14 @@ func GenerateRandomWalkUniverse(
 
 			// Geometric Brownian shock with 0 drift (pure negative control)
 			z := rng.NormFloat64()
-			dailyReturn := math.Exp(-0.5*dailyVol*dailyVol + dailyVol*z) - 1.0
+			dailyReturn := math.Exp(-0.5*dailyVol*dailyVol+dailyVol*z) - 1.0
 
-			// Enforce daily price limit ±5%
-			if dailyReturn > 0.05 {
-				dailyReturn = 0.05
-			} else if dailyReturn < -0.05 {
-				dailyReturn = -0.05
+			// Enforce the date-dependent daily price band (3% -> 5%/8% from 2026-12-22)
+			band := limits.BandPct(dateStr, profile)
+			if dailyReturn > band {
+				dailyReturn = band
+			} else if dailyReturn < -band {
+				dailyReturn = -band
 			}
 
 			closePrice := math.Round(prevClose*(1.0+dailyReturn)*10.0) / 10.0
@@ -65,8 +82,8 @@ func GenerateRandomWalkUniverse(
 				closePrice = 100.0
 			}
 
-			upperLimit := math.Round(prevClose*1.05*10.0) / 10.0
-			lowerLimit := math.Round(prevClose*0.95*10.0) / 10.0
+			upperLimit := math.Round(prevClose*(1.0+band)*10.0) / 10.0
+			lowerLimit := math.Round(prevClose*(1.0-band)*10.0) / 10.0
 
 			// Generate intraday High, Low, Open
 			openPrice := math.Round((prevClose+(closePrice-prevClose)*0.4)*10.0) / 10.0

@@ -140,6 +140,47 @@ func CalculateMFI(bars []Bar, n int) []*float64 {
 	return out
 }
 
+// CalculateRollingVWAP computes rolling Volume-Weighted Average Price over period n.
+// Uses traded Value directly when positive (exact exchange turnover / volume);
+// otherwise falls back to typical price * volume.
+func CalculateRollingVWAP(bars []Bar, n int) []*float64 {
+	out := make([]*float64, len(bars))
+	if n <= 0 || len(bars) < n {
+		return out
+	}
+
+	barVal := make([]float64, len(bars))
+	for i, b := range bars {
+		if b.Volume <= 0 {
+			continue
+		}
+		if b.Value > 0 {
+			barVal[i] = b.Value
+		} else {
+			tp := (b.High + b.Low + b.Close) / 3.0
+			barVal[i] = tp * float64(b.Volume)
+		}
+	}
+
+	for i := n - 1; i < len(bars); i++ {
+		var sumVal float64
+		var sumVol float64
+		for j := 0; j < n; j++ {
+			b := bars[i-j]
+			if b.Volume <= 0 {
+				continue
+			}
+			sumVal += barVal[i-j]
+			sumVol += float64(b.Volume)
+		}
+		if sumVol > 0 {
+			vwap := sumVal / sumVol
+			out[i] = &vwap
+		}
+	}
+	return out
+}
+
 // CalculateADLine computes cumulative Accumulation/Distribution Line.
 func CalculateADLine(bars []Bar) []*float64 {
 	out := make([]*float64, len(bars))

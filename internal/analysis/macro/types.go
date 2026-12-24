@@ -34,6 +34,7 @@ type MacroIndicator struct {
 	Source                  string        `json:"source"`                    // Official primary source
 	IsAvailable             bool          `json:"is_available"`              // Health/source reachability
 	IsStale                 bool          `json:"is_stale"`                  // If data is older than threshold
+	IsManual                bool          `json:"is_manual,omitempty"`       // True when supplied via local verified override
 	FeatureCandidateKey     string        `json:"feature_candidate_key"`     // e.g. "macro_usd_free_pct"
 	Notes                   string        `json:"notes,omitempty"`
 }
@@ -50,6 +51,8 @@ type MacroSeries struct {
 	IndicatorID string             `json:"indicator_id"`
 	Name        string             `json:"name"`
 	Unit        string             `json:"unit"`
+	Source      string             `json:"source,omitempty"`
+	IsSynthetic bool               `json:"is_synthetic,omitempty"`
 	Points      []MacroSeriesPoint `json:"points"`
 }
 
@@ -299,6 +302,8 @@ func (p *MemoryProvider) GetHistory(ctx context.Context, indicatorID string, lim
 		IndicatorID: ind.ID,
 		Name:        ind.Name,
 		Unit:        ind.Unit,
+		Source:      "offline_baseline",
+		IsSynthetic: true,
 		Points:      pts,
 	}, nil
 }

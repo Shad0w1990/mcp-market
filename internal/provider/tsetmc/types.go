@@ -1,5 +1,34 @@
 package tsetmc
 
+import (
+	"encoding/json"
+	"strings"
+)
+
+// FlexString decodes a JSON string or a bare JSON number into a string.
+// TSETMC is inconsistent across endpoints: index history returns `insCode` as a
+// number while instrument endpoints return it as a string.
+type FlexString string
+
+// UnmarshalJSON accepts both "123" and 123 so one struct covers every endpoint.
+func (f *FlexString) UnmarshalJSON(data []byte) error {
+	s := strings.TrimSpace(string(data))
+	if s == "" || s == "null" {
+		*f = ""
+		return nil
+	}
+	if s[0] == '"' {
+		var v string
+		if err := json.Unmarshal(data, &v); err != nil {
+			return err
+		}
+		*f = FlexString(v)
+		return nil
+	}
+	*f = FlexString(s)
+	return nil
+}
+
 // RawIndexB1Item represents an item in GetIndexB1LastAll/SelectedIndexes response.
 type RawIndexB1Item struct {
 	InsCode     string  `json:"insCode"`
@@ -13,6 +42,20 @@ type RawIndexB1Item struct {
 // RawIndexB1Response represents GetIndexB1LastAll/SelectedIndexes JSON.
 type RawIndexB1Response struct {
 	IndexB1 []RawIndexB1Item `json:"indexB1"`
+}
+
+// RawIndexB2Item represents one daily bar in GetIndexB2History/{insCode} JSON.
+type RawIndexB2Item struct {
+	InsCode         FlexString `json:"insCode"` // numeric in TSETMC index history
+	DEven           int        `json:"dEven"`   // YYYYMMDD
+	XNivInuClMresIb float64    `json:"xNivInuClMresIbs"`
+	XNivInuPbMresIb float64    `json:"xNivInuPbMresIbs"`
+	XNivInuPhMresIb float64    `json:"xNivInuPhMresIbs"`
+}
+
+// RawIndexB2Response represents GetIndexB2History/{insCode} JSON.
+type RawIndexB2Response struct {
+	IndexB2 []RawIndexB2Item `json:"indexB2"`
 }
 
 // RawInstrumentSearchItem represents an item in GetInstrumentSearch response.

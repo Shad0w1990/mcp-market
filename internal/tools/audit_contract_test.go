@@ -574,4 +574,3 @@ func TestContract_All15ToolsMetaCalendarEnum(t *testing.T) {
 		})
 	}
 }
-

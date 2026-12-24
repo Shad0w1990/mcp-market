@@ -358,173 +358,188 @@ func NewDefaultRegistry() *Registry {
 	_ = r.Register(FeatureDef{
 		ID: "dema_20", Name: "DEMA 20", Category: CategoryTrend, WarmupBars: 39, Unit: "price",
 		Description: "Double Exponential Moving Average 20",
-		Compute: func(bars []Bar) []*float64 { return CalculateDEMA(ExtractClose(bars), 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateDEMA(ExtractClose(bars), 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "tema_20", Name: "TEMA 20", Category: CategoryTrend, WarmupBars: 58, Unit: "price",
 		Description: "Triple Exponential Moving Average 20",
-		Compute: func(bars []Bar) []*float64 { return CalculateTEMA(ExtractClose(bars), 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateTEMA(ExtractClose(bars), 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "hma_20", Name: "HMA 20", Category: CategoryTrend, WarmupBars: 23, Unit: "price",
 		Description: "Hull Moving Average 20",
-		Compute: func(bars []Bar) []*float64 { return CalculateHMA(ExtractClose(bars), 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateHMA(ExtractClose(bars), 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "kama_20", Name: "KAMA 20", Category: CategoryTrend, WarmupBars: 20, Unit: "price",
 		Description: "Kaufman's Adaptive Moving Average (20, 2, 30)",
-		Compute: func(bars []Bar) []*float64 { return CalculateKAMA(ExtractClose(bars), 20, 2, 30) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateKAMA(ExtractClose(bars), 20, 2, 30) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "donchian_mid_20", Name: "Donchian Mid 20", Category: CategoryTrend, WarmupBars: 20, Unit: "price",
 		Description: "Donchian Channel Middle Band 20",
-		Compute: func(bars []Bar) []*float64 { _, _, mid := CalculateDonchian(bars, 20); return mid },
+		Compute:     func(bars []Bar) []*float64 { _, _, mid := CalculateDonchian(bars, 20); return mid },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "keltner_mid_20", Name: "Keltner Mid 20", Category: CategoryTrend, WarmupBars: 21, Unit: "price",
 		Description: "Keltner Channel Middle Band 20",
-		Compute: func(bars []Bar) []*float64 { _, _, mid := CalculateKeltner(bars, 20, 2.0); return mid },
+		Compute:     func(bars []Bar) []*float64 { _, _, mid := CalculateKeltner(bars, 20, 2.0); return mid },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "ichimoku_tenkan", Name: "Ichimoku Tenkan", Category: CategoryCautionary, WarmupBars: 9, Unit: "price",
 		Description: "Ichimoku Tenkan-sen (9 periods) without future shift",
-		Compute: func(bars []Bar) []*float64 { t, _, _, _ := CalculateIchimokuNoLeak(bars); return t },
+		Compute:     func(bars []Bar) []*float64 { t, _, _, _ := CalculateIchimokuNoLeak(bars); return t },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "ichimoku_kijun", Name: "Ichimoku Kijun", Category: CategoryCautionary, WarmupBars: 26, Unit: "price",
 		Description: "Ichimoku Kijun-sen (26 periods) without future shift",
-		Compute: func(bars []Bar) []*float64 { _, k, _, _ := CalculateIchimokuNoLeak(bars); return k },
+		Compute:     func(bars []Bar) []*float64 { _, k, _, _ := CalculateIchimokuNoLeak(bars); return k },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "ichimoku_span_a", Name: "Ichimoku Span A (No Leak)", Category: CategoryCautionary, WarmupBars: 26, Unit: "price",
 		Description: "Ichimoku Senkou Span A point-in-time without future shift",
-		Compute: func(bars []Bar) []*float64 { _, _, sa, _ := CalculateIchimokuNoLeak(bars); return sa },
+		Compute:     func(bars []Bar) []*float64 { _, _, sa, _ := CalculateIchimokuNoLeak(bars); return sa },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "supertrend_10_3", Name: "Supertrend (10, 3)", Category: CategoryCautionary, WarmupBars: 11, Unit: "price",
 		Description: "Supertrend stop line (10 period ATR, multiplier 3.0)",
-		Compute: func(bars []Bar) []*float64 { st, _ := CalculateSupertrend(bars, 10, 3.0); return st },
+		Compute:     func(bars []Bar) []*float64 { st, _ := CalculateSupertrend(bars, 10, 3.0); return st },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "supertrend_dir_10_3", Name: "Supertrend Direction (10, 3)", Category: CategoryCautionary, WarmupBars: 11, Unit: "ratio",
 		Description: "Supertrend direction: +1 bullish, -1 bearish",
-		Compute: func(bars []Bar) []*float64 { _, dir := CalculateSupertrend(bars, 10, 3.0); return dir },
+		Compute:     func(bars []Bar) []*float64 { _, dir := CalculateSupertrend(bars, 10, 3.0); return dir },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "parabolic_sar", Name: "Parabolic SAR", Category: CategoryCautionary, WarmupBars: 2, Unit: "price",
 		Description: "Parabolic SAR (step 0.02, max 0.20)",
-		Compute: func(bars []Bar) []*float64 { return CalculateParabolicSAR(bars, 0.02, 0.20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateParabolicSAR(bars, 0.02, 0.20) },
 	})
 
 	// 7. Advanced Momentum & Risk (Stage 2)
 	_ = r.Register(FeatureDef{
 		ID: "adx_14", Name: "ADX 14", Category: CategoryMomentum, WarmupBars: 28, Unit: "ratio",
 		Description: "Average Directional Index 14",
-		Compute: func(bars []Bar) []*float64 { adx, _, _ := CalculateADX(bars, 14); return adx },
+		Compute:     func(bars []Bar) []*float64 { adx, _, _ := CalculateADX(bars, 14); return adx },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "plus_di_14", Name: "Plus DI 14", Category: CategoryMomentum, WarmupBars: 14, Unit: "ratio",
 		Description: "Positive Directional Indicator 14",
-		Compute: func(bars []Bar) []*float64 { _, pDI, _ := CalculateADX(bars, 14); return pDI },
+		Compute:     func(bars []Bar) []*float64 { _, pDI, _ := CalculateADX(bars, 14); return pDI },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "minus_di_14", Name: "Minus DI 14", Category: CategoryMomentum, WarmupBars: 14, Unit: "ratio",
 		Description: "Negative Directional Indicator 14",
-		Compute: func(bars []Bar) []*float64 { _, _, mDI := CalculateADX(bars, 14); return mDI },
+		Compute:     func(bars []Bar) []*float64 { _, _, mDI := CalculateADX(bars, 14); return mDI },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "aroon_osc_25", Name: "Aroon Oscillator 25", Category: CategoryMomentum, WarmupBars: 25, Unit: "ratio",
 		Description: "Aroon Oscillator (Aroon Up - Aroon Down) over 25 periods",
-		Compute: func(bars []Bar) []*float64 { _, _, osc := CalculateAroon(bars, 25); return osc },
+		Compute:     func(bars []Bar) []*float64 { _, _, osc := CalculateAroon(bars, 25); return osc },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "trix_15", Name: "TRIX 15", Category: CategoryMomentum, WarmupBars: 46, Unit: "percent",
 		Description: "1-period rate of change of triple smoothed EMA 15",
-		Compute: func(bars []Bar) []*float64 { return CalculateTRIX(ExtractClose(bars), 15) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateTRIX(ExtractClose(bars), 15) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "ppo_12_26", Name: "PPO (12, 26)", Category: CategoryMomentum, WarmupBars: 26, Unit: "percent",
 		Description: "Percentage Price Oscillator: (EMA 12 - EMA 26) / EMA 26 * 100",
-		Compute: func(bars []Bar) []*float64 { return CalculatePPO(ExtractClose(bars), 12, 26) },
+		Compute:     func(bars []Bar) []*float64 { return CalculatePPO(ExtractClose(bars), 12, 26) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "stoch_rsi_14", Name: "StochRSI 14", Category: CategoryMomentum, WarmupBars: 29, Unit: "percent",
 		Description: "Stochastic of 14-period RSI over 14 lookback",
-		Compute: func(bars []Bar) []*float64 { return CalculateStochRSI(ExtractClose(bars), 14, 14) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateStochRSI(ExtractClose(bars), 14, 14) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "ulcer_index_14", Name: "Ulcer Index 14", Category: CategoryVolatility, WarmupBars: 14, Unit: "percent",
 		Description: "Downside volatility Ulcer Index over 14 periods",
-		Compute: func(bars []Bar) []*float64 { return CalculateUlcerIndex(ExtractClose(bars), 14) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateUlcerIndex(ExtractClose(bars), 14) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "rolling_mdd_20", Name: "Rolling MDD 20", Category: CategoryVolatility, WarmupBars: 20, Unit: "percent",
 		Description: "Rolling maximum drawdown over 20 periods",
-		Compute: func(bars []Bar) []*float64 { return CalculateRollingMaxDrawdown(ExtractClose(bars), 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateRollingMaxDrawdown(ExtractClose(bars), 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "momentum_12_1", Name: "Momentum 12-1", Category: CategoryMomentum, WarmupBars: 253, Unit: "percent",
 		Description: "12-month momentum with 1-month lag",
-		Compute: func(bars []Bar) []*float64 { return CalculateMomentum12_1(ExtractClose(bars)) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateMomentum12_1(ExtractClose(bars)) },
 	})
 
 	// 8. Advanced Volatility & Volume (Stage 2)
 	_ = r.Register(FeatureDef{
 		ID: "parkinson_vol_20", Name: "Parkinson Volatility 20", Category: CategoryVolatility, WarmupBars: 20, Unit: "percent",
 		Description: "High-Low Parkinson realized volatility 20",
-		Compute: func(bars []Bar) []*float64 { return CalculateParkinsonVolatility(bars, 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateParkinsonVolatility(bars, 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "garman_klass_vol_20", Name: "Garman-Klass Volatility 20", Category: CategoryVolatility, WarmupBars: 20, Unit: "percent",
 		Description: "OHLC Garman-Klass realized volatility 20",
-		Compute: func(bars []Bar) []*float64 { return CalculateGarmanKlassVolatility(bars, 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateGarmanKlassVolatility(bars, 20) },
+	})
+	_ = r.Register(FeatureDef{
+		ID: "censored_vol_60", Name: "Censored Volatility 60", Category: CategoryVolatility, WarmupBars: 61, Unit: "percent",
+		Description: "Annualized 60-bar daily volatility (%) from a Tobit MLE that treats closes locked at the dynamic daily band (3% until 2026-12-21, 5% from 2026-12-22 for stocks) as censored returns",
+		Compute:     func(bars []Bar) []*float64 { return CalculateCensoredVolatility(bars, 60) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "cmf_20", Name: "Chaikin Money Flow 20", Category: CategoryVolume, WarmupBars: 20, Unit: "ratio",
 		Description: "Chaikin Money Flow over 20 periods",
-		Compute: func(bars []Bar) []*float64 { return CalculateCMF(bars, 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateCMF(bars, 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "mfi_14", Name: "MFI 14", Category: CategoryVolume, WarmupBars: 15, Unit: "percent",
 		Description: "Money Flow Index over 14 periods",
-		Compute: func(bars []Bar) []*float64 { return CalculateMFI(bars, 14) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateMFI(bars, 14) },
+	})
+	_ = r.Register(FeatureDef{
+		ID: "rolling_vwap_20", Name: "Rolling VWAP 20", Category: CategoryVolume, WarmupBars: 20, Unit: "price",
+		Description: "20-session rolling Volume-Weighted Average Price (Value/Volume, falling back to Typical Price * Volume)",
+		Compute:     func(bars []Bar) []*float64 { return CalculateRollingVWAP(bars, 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "ad_line", Name: "A/D Line", Category: CategoryVolume, WarmupBars: 1, Unit: "volume",
 		Description: "Accumulation/Distribution Line",
-		Compute: func(bars []Bar) []*float64 { return CalculateADLine(bars) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateADLine(bars) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "force_index_13", Name: "Force Index 13", Category: CategoryVolume, WarmupBars: 13, Unit: "volume",
 		Description: "Force Index smoothed with 13-period EMA",
-		Compute: func(bars []Bar) []*float64 { return CalculateForceIndex(bars, 13) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateForceIndex(bars, 13) },
 	})
 
 	// 9. Statistical & Iran Market (Stage 3 & 5)
 	_ = r.Register(FeatureDef{
 		ID: "last_to_close_spread", Name: "Last to Close Spread", Category: CategoryStatistical, WarmupBars: 1, Unit: "percent",
 		Description: "Percentage spread between last trade price and closing price ((Last - Close) / Close * 100)",
-		Compute: func(bars []Bar) []*float64 { return CalculateLastToCloseSpread(bars) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateLastToCloseSpread(bars) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "return_skewness_20", Name: "Return Skewness 20", Category: CategoryStatistical, WarmupBars: 21, Unit: "ratio",
 		Description: "Rolling sample skewness of returns over 20 periods",
-		Compute: func(bars []Bar) []*float64 { return CalculateReturnSkewness(bars, 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateReturnSkewness(bars, 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "return_kurtosis_20", Name: "Return Kurtosis 20", Category: CategoryStatistical, WarmupBars: 21, Unit: "ratio",
 		Description: "Rolling sample excess kurtosis of returns over 20 periods",
-		Compute: func(bars []Bar) []*float64 { return CalculateReturnKurtosis(bars, 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateReturnKurtosis(bars, 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "return_autocorr_20", Name: "Return Autocorrelation 20", Category: CategoryStatistical, WarmupBars: 22, Unit: "ratio",
 		Description: "Rolling lag-1 return autocorrelation over 20 periods",
-		Compute: func(bars []Bar) []*float64 { return CalculateReturnAutocorr(bars, 20) },
+		Compute:     func(bars []Bar) []*float64 { return CalculateReturnAutocorr(bars, 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "limit_touch_count_20", Name: "Limit Touch Count 20", Category: CategoryStatistical, WarmupBars: 20, Unit: "count",
-		Description: "Number of times stock touched the daily +-5% limit in past 20 periods",
-		Compute: func(bars []Bar) []*float64 { return CalculateLimitTouchCount(bars, 20) },
+		Description: "Number of times stock touched its daily price band in past 20 periods (dynamic band: ±3% until 2026-12-21, ±5% from 2026-12-22 for stocks)",
+		Compute:     func(bars []Bar) []*float64 { return CalculateLimitTouchCount(bars, 20) },
+	})
+	_ = r.Register(FeatureDef{
+		ID: "limit_lock_count_20", Name: "Limit Lock Count 20", Category: CategoryStatistical, WarmupBars: 20, Unit: "count",
+		Description: "Number of sessions in past 20 periods that closed locked at the dynamic daily price band (±3% until 2026-12-21, ±5% from 2026-12-22 for stocks)",
+		Compute:     func(bars []Bar) []*float64 { return CalculateLimitLockCount(bars, 20) },
 	})
 	_ = r.Register(FeatureDef{
 		ID: "orderbook_spread_eod", Name: "OrderBook Spread (EOD)", Category: CategoryOrderBook, WarmupBars: 1, Unit: "percent",

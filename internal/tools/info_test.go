@@ -64,8 +64,8 @@ func TestServerInfoHandler_Default(t *testing.T) {
 	if output.Capabilities == nil {
 		t.Fatalf("expected Capabilities to be populated by default")
 	}
-	if len(output.Capabilities.Tools) != 15 {
-		t.Errorf("expected 15 tools, got %d", len(output.Capabilities.Tools))
+	if len(output.Capabilities.Tools) != 27 {
+		t.Errorf("expected 27 tools, got %d", len(output.Capabilities.Tools))
 	}
 }
 

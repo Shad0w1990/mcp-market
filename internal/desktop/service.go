@@ -36,14 +36,14 @@ import (
 
 // HealthData represents the system and service diagnostic snapshot.
 type HealthData struct {
-	Status          string  `json:"status"`
-	UptimeSeconds   float64 `json:"uptime_seconds"`
-	MemoryAllocMB   float64 `json:"memory_alloc_mb"`
-	TotalAllocMB    float64 `json:"total_alloc_mb"`
-	NumGoroutine    int     `json:"num_goroutine"`
-	OfflineReady    bool    `json:"offline_ready"`
-	AppEnvironment  string  `json:"app_environment"`
-	NetworkMode     string  `json:"network_mode"`
+	Status         string  `json:"status"`
+	UptimeSeconds  float64 `json:"uptime_seconds"`
+	MemoryAllocMB  float64 `json:"memory_alloc_mb"`
+	TotalAllocMB   float64 `json:"total_alloc_mb"`
+	NumGoroutine   int     `json:"num_goroutine"`
+	OfflineReady   bool    `json:"offline_ready"`
+	AppEnvironment string  `json:"app_environment"`
+	NetworkMode    string  `json:"network_mode"`
 }
 
 // FundamentalsSummary encapsulates financial statement view for UI.
@@ -3437,5 +3437,3 @@ func (s *Service) seedGoldenUniverse() []golden.GoldenSymbolInput {
 		},
 	}
 }
-
-

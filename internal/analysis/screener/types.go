@@ -42,6 +42,8 @@ type ScreenerConfig struct {
 	ExcludeSuspended    bool              `json:"exclude_suspended"`     // Drop symbols with status not active/permitted
 	ExcludeLockedQueues bool              `json:"exclude_locked_queues"` // Drop symbols locked in buy/sell queues with no trades
 	MinTradeValue       float64           `json:"min_trade_value"`       // Minimum liquidity threshold in Rials
+	Normalization       string            `json:"normalization,omitempty"` // "minmax" (default), "winsorized" (5th-95th clipped), or "percentile"
+	TopN                int               `json:"top_n,omitempty"`         // Optional cap on returned ranked rows after sorting
 }
 
 // Preset represents a saved screener configuration.
@@ -97,6 +99,8 @@ type RankedSymbol struct {
 	PriceChangePct float64                      `json:"price_change_pct"`
 	TradeValue     float64                      `json:"trade_value"`
 	CompositeScore float64                      `json:"composite_score"` // Final combined score (0.0 to 1.0 or weighted)
+	FactorCoverage float64                      `json:"factor_coverage"` // Share of configured factor weight actually present (0.0 to 1.0)
+	MissingFactors []string                     `json:"missing_factors,omitempty"`
 	FactorScores   map[string]FactorScoreDetail `json:"factor_scores"`   // Transparent breakdown per ranking factor
 	RawMetrics     map[string]float64           `json:"raw_metrics"`     // Snapshot of metrics used in filtering & ranking
 }

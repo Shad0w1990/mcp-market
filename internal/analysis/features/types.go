@@ -25,22 +25,22 @@ const (
 
 // Bar represents a normalized daily trading record for a single symbol.
 type Bar struct {
-	Symbol              string           `json:"symbol,omitempty"`
-	Date                string           `json:"date"`        // YYYY-MM-DD
-	DateShamsi          string           `json:"date_shamsi"` // YYYY/MM/DD
-	Time                time.Time        `json:"-"`
-	Open                float64          `json:"open"`
-	High                float64          `json:"high"`
-	Low                 float64          `json:"low"`
-	Close               float64          `json:"close"`
-	LastTrade           float64          `json:"last_trade"`
-	YesterdayPrice      float64          `json:"yesterday_price"`
-	Volume              int64            `json:"volume"`
-	Value               float64          `json:"value"`
-	TradesCount         int64            `json:"trades_count"`
-	SharesCount         int64            `json:"shares_count,omitempty"`      // Total company shares (e.g. for turnover)
-	FloatSharesRatio    *float64         `json:"float_shares_ratio,omitempty"` // Free float ratio
-	SectorCode          string           `json:"sector_code,omitempty"`       // Sector/industry code for cross-sectional neutralization
+	Symbol           string    `json:"symbol,omitempty"`
+	Date             string    `json:"date"`        // YYYY-MM-DD
+	DateShamsi       string    `json:"date_shamsi"` // YYYY/MM/DD
+	Time             time.Time `json:"-"`
+	Open             float64   `json:"open"`
+	High             float64   `json:"high"`
+	Low              float64   `json:"low"`
+	Close            float64   `json:"close"`
+	LastTrade        float64   `json:"last_trade"`
+	YesterdayPrice   float64   `json:"yesterday_price"`
+	Volume           int64     `json:"volume"`
+	Value            float64   `json:"value"`
+	TradesCount      int64     `json:"trades_count"`
+	SharesCount      int64     `json:"shares_count,omitempty"`       // Total company shares (e.g. for turnover)
+	FloatSharesRatio *float64  `json:"float_shares_ratio,omitempty"` // Free float ratio
+	SectorCode       string    `json:"sector_code,omitempty"`        // Sector/industry code for cross-sectional neutralization
 
 	// Individual vs Institutional client trade flows (حقیقی / حقوقی)
 	IndividualBuyVol    int64 `json:"individual_buy_vol"`
@@ -52,7 +52,7 @@ type Bar struct {
 	InstitSellVol       int64 `json:"instit_sell_vol"`
 	InstitSellCount     int64 `json:"instit_sell_count"`
 
-	Fundamentals        *BarFundamentals `json:"fundamentals,omitempty"`
+	Fundamentals *BarFundamentals `json:"fundamentals,omitempty"`
 }
 
 // BarFundamentals stores point-in-time fundamental metrics and staleness status for a trading bar.
@@ -145,12 +145,12 @@ type ComputeFunc func(bars []Bar) []*float64
 
 // FeatureDef encapsulates a feature definition, its metadata, and computation logic.
 type FeatureDef struct {
-	ID          string          `json:"id"`          // Canonical unique identifier (e.g. "sma_20", "rsi_14")
-	Name        string          `json:"name"`        // Human-readable title
-	Category    FeatureCategory `json:"category"`    // Domain category
-	WarmupBars  int             `json:"warmup_bars"` // Minimum number of bars before producing a valid value
-	Unit        string          `json:"unit"`        // Unit/scale: "ratio", "percent", "price", "volume", "zscore"
-	Description string          `json:"description"` // Technical description
+	ID          string          `json:"id"`                     // Canonical unique identifier (e.g. "sma_20", "rsi_14")
+	Name        string          `json:"name"`                   // Human-readable title
+	Category    FeatureCategory `json:"category"`               // Domain category
+	WarmupBars  int             `json:"warmup_bars"`            // Minimum number of bars before producing a valid value
+	Unit        string          `json:"unit"`                   // Unit/scale: "ratio", "percent", "price", "volume", "zscore"
+	Description string          `json:"description"`            // Technical description
 	ForwardOnly bool            `json:"forward_only,omitempty"` // true if feature can only be evaluated forward (e.g. order book)
 	Tags        []string        `json:"tags,omitempty"`
 	Compute     ComputeFunc     `json:"-"`

@@ -7,6 +7,7 @@ import (
 	"os"
 	"time"
 
+	"mcp-market/internal/analysis/macro"
 	"mcp-market/internal/config"
 	"mcp-market/internal/provider/codal"
 	"mcp-market/internal/provider/tsetmc"
@@ -78,6 +79,7 @@ func NewServer(cfg *config.Config) *Server {
 	// 2. TSETMC Market Data Tools
 	mcpSrv.AddTool(tools.SearchSymbolsTool(), tools.SearchSymbolsHandler(tsetmcClient))
 	mcpSrv.AddTool(tools.MarketOverviewTool(), tools.MarketOverviewHandler(tsetmcClient))
+	mcpSrv.AddTool(tools.MarketBreadthTool(), tools.MarketBreadthHandler(tsetmcClient))
 	mcpSrv.AddTool(tools.SymbolInfoTool(), tools.SymbolInfoHandler(tsetmcClient))
 	mcpSrv.AddTool(tools.SymbolPriceTool(), tools.SymbolPriceHandler(tsetmcClient))
 	mcpSrv.AddTool(tools.SymbolOrderBookTool(), tools.SymbolOrderBookHandler(tsetmcClient))
@@ -93,6 +95,22 @@ func NewServer(cfg *config.Config) *Server {
 
 	// 4. Technical Analysis Tools
 	mcpSrv.AddTool(tools.AnalyzeSymbolTechnicalsTool(), tools.AnalyzeSymbolTechnicalsHandler(tsetmcClient))
+	mcpSrv.AddTool(tools.RecordCorporateActionTool(), tools.RecordCorporateActionHandler())
+	mcpSrv.AddTool(tools.ListCorporateActionsTool(), tools.ListCorporateActionsHandler())
+
+	// 5. Event Impact & Systemic Context Tools
+	macroProvider := macro.NewLiveProvider(nil, nil)
+	mcpSrv.AddTool(tools.RecordMarketEventTool(), tools.RecordMarketEventHandler())
+	mcpSrv.AddTool(tools.ListMarketEventsTool(), tools.ListMarketEventsHandler())
+	mcpSrv.AddTool(tools.GetEventImpactTool(), tools.GetEventImpactHandler(tsetmcClient))
+	mcpSrv.AddTool(tools.IndexHistoryTool(), tools.IndexHistoryHandler(tsetmcClient, macroProvider))
+	mcpSrv.AddTool(tools.MacroSnapshotTool(), tools.MacroSnapshotHandler(macroProvider))
+	mcpSrv.AddTool(tools.RecordMacroOverrideTool(), tools.RecordMacroOverrideHandler())
+	mcpSrv.AddTool(tools.AssetMacroSensitivityTool(), tools.AssetMacroSensitivityHandler(tsetmcClient, macroProvider))
+	mcpSrv.AddTool(tools.AssessSystemicRiskTool(), tools.AssessSystemicRiskHandler(tsetmcClient, macroProvider))
+
+	// 6. Multi-Factor Descriptive Screener
+	mcpSrv.AddTool(tools.ScreenStocksTool(), tools.ScreenStocksHandler(tsetmcClient, macroProvider))
 
 	return &Server{
 		cfg:          cfg,

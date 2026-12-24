@@ -553,18 +553,43 @@ func computeTechnicalScore(sym GoldenSymbolInput) float64 {
 
 	// RSI 14 (ideal sweet-spot: 40 - 62)
 	if sym.RSI14 >= 42 && sym.RSI14 <= 62 {
-		score += 0.45
+		score += 0.30
 	} else if sym.RSI14 >= 30 && sym.RSI14 < 42 {
-		score += 0.35 // Oversold rebound potential
+		score += 0.22 // Oversold rebound potential
 	} else if sym.RSI14 > 62 && sym.RSI14 <= 72 {
-		score += 0.20 // Momentum continuation
+		score += 0.15 // Momentum continuation
 	} else if sym.RSI14 > 75 {
 		score -= 0.15 // Overbought penalty
 	}
 
 	// MACD Histogram
 	if sym.MACDHist > 0 {
-		score += 0.35
+		score += 0.20
+	}
+
+	// SMA20 vs SMA50 cross (populated when history >= 50 bars)
+	if sym.SMA20 > 0 && sym.SMA50 > 0 {
+		if sym.SMA20 > sym.SMA50 {
+			score += 0.15
+		} else {
+			score -= 0.05
+		}
+	}
+
+	// MFI 14 money flow confirmation
+	if sym.MFI14 > 0 {
+		if sym.MFI14 >= 45 && sym.MFI14 <= 75 {
+			score += 0.10
+		} else if sym.MFI14 > 85 {
+			score -= 0.08
+		}
+	}
+
+	// Price relative to 20-session Rolling VWAP
+	if sym.RollingVWAP20 > 0 && sym.ClosePrice > 0 {
+		if sym.ClosePrice >= sym.RollingVWAP20 {
+			score += 0.05
+		}
 	}
 
 	if score < 0 {

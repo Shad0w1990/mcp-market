@@ -2,6 +2,8 @@ package features
 
 import (
 	"math"
+
+	"mcp-market/internal/analysis/limits"
 )
 
 // CalculateLastToCloseSpread computes ((LastTrade - Close) / Close) * 100.
@@ -141,7 +143,11 @@ func CalculateReturnAutocorr(bars []Bar, n int) []*float64 {
 	return out
 }
 
-// CalculateLimitTouchCount counts how many times in the last n bars the stock hit the ±5% daily limit.
+// CalculateLimitTouchCount counts how many sessions in the last n bars the
+// stock touched its daily price band, using the band in force on each bar's
+// date (3% until 2026-12-21, 5% from 2026-12-22 for stocks on the standard
+// schedule). A touch means High or Low came within 0.2 percentage points of
+// the band relative to the previous close.
 func CalculateLimitTouchCount(bars []Bar, n int) []*float64 {
 	out := make([]*float64, len(bars))
 	if n <= 0 || len(bars) < n {
@@ -149,15 +155,22 @@ func CalculateLimitTouchCount(bars []Bar, n int) []*float64 {
 	}
 
 	isLimitTouch := make([]bool, len(bars))
-	for i := 0; i < len(bars); i++ {
-		b := bars[i]
-		if b.YesterdayPrice > 0 {
-			maxPct := (b.High - b.YesterdayPrice) / b.YesterdayPrice
-			minPct := (b.Low - b.YesterdayPrice) / b.YesterdayPrice
-			// Hit upper limit (~ +5%) or lower limit (~ -5%)
-			if maxPct >= 0.048 || minPct <= -0.048 {
-				isLimitTouch[i] = true
-			}
+	for i, b := range bars {
+		prev := b.YesterdayPrice
+		if prev <= 0 && i > 0 {
+			prev = bars[i-1].Close
+		}
+		if prev <= 0 || b.High <= 0 || b.Low <= 0 {
+			continue
+		}
+		threshold := limits.BandPct(b.Date, limits.ProfileStandard)*100 - limits.DefaultTolerancePct
+		if threshold < 0 {
+			threshold = 0
+		}
+		maxPct := (b.High - prev) / prev * 100
+		minPct := (b.Low - prev) / prev * 100
+		if maxPct >= threshold || minPct <= -threshold {
+			isLimitTouch[i] = true
 		}
 	}
 
@@ -170,6 +183,76 @@ func CalculateLimitTouchCount(bars []Bar, n int) []*float64 {
 		}
 		val := float64(count)
 		out[i] = &val
+	}
+	return out
+}
+
+// CalculateLimitLockCount counts how many sessions in the last n bars closed
+// locked at the daily price band (upper or lower), using the date-dependent
+// band and the same 0.2 percentage-point tolerance as touch detection.
+func CalculateLimitLockCount(bars []Bar, n int) []*float64 {
+	out := make([]*float64, len(bars))
+	if n <= 0 || len(bars) < n {
+		return out
+	}
+
+	locked := make([]bool, len(bars))
+	for i, b := range bars {
+		prev := b.YesterdayPrice
+		if prev <= 0 && i > 0 {
+			prev = bars[i-1].Close
+		}
+		if prev <= 0 || b.Close <= 0 {
+			continue
+		}
+		obs := limits.ClassifyReturn(b.Date, prev, b.Close, limits.ProfileStandard, limits.DefaultTolerancePct)
+		if obs.Status == limits.StatusUpperCensored || obs.Status == limits.StatusLowerCensored {
+			locked[i] = true
+		}
+	}
+
+	for i := n - 1; i < len(bars); i++ {
+		count := 0
+		for j := 0; j < n; j++ {
+			if locked[i-j] {
+				count++
+			}
+		}
+		val := float64(count)
+		out[i] = &val
+	}
+	return out
+}
+
+// CalculateCensoredVolatility computes annualized daily volatility (percent)
+// over a rolling window of n returns using a Tobit MLE that treats closes
+// locked at the dynamic daily band as censored observations. Ordinary stdev
+// understates risk when limit locks are frequent; this corrects that bias.
+// Values start at index n (the first window with n close-to-close returns).
+func CalculateCensoredVolatility(bars []Bar, n int) []*float64 {
+	out := make([]*float64, len(bars))
+	if n < 3 || len(bars) <= n {
+		return out
+	}
+	obs := make([]limits.Observation, 0, n)
+	for i := n; i < len(bars); i++ {
+		obs = obs[:0]
+		for j := i - n + 1; j <= i; j++ {
+			prev := bars[j-1].Close
+			if prev <= 0 || bars[j].Close <= 0 {
+				continue
+			}
+			obs = append(obs, limits.ClassifyReturn(bars[j].Date, prev, bars[j].Close, limits.ProfileStandard, limits.DefaultTolerancePct))
+		}
+		if len(obs) < 3 {
+			continue
+		}
+		st := limits.TobitFit(obs)
+		if st.Observations == 0 {
+			continue
+		}
+		vol := st.TobitStdDevPct * math.Sqrt(252.0)
+		out[i] = &vol
 	}
 	return out
 }

@@ -13,6 +13,7 @@ import (
 	"mcp-market/internal/analysis/events"
 	"mcp-market/internal/analysis/features"
 	"mcp-market/internal/analysis/golden"
+	"mcp-market/internal/analysis/limits"
 	"mcp-market/internal/analysis/screener"
 	"mcp-market/internal/analysis/technical"
 	"mcp-market/internal/normalizer"
@@ -21,11 +22,11 @@ import (
 )
 
 const (
-	defaultLiveUniverseTTL  = 3 * time.Minute
-	maxGoldenEnrichSymbols  = 125
-	goldenEnrichWorkers     = 8
-	goldenHistoryLookback   = 40
-	defaultEnrichMinValIRR  = 20_000_000_000 // 20 Billion Rials
+	defaultLiveUniverseTTL = 3 * time.Minute
+	maxGoldenEnrichSymbols = 125
+	goldenEnrichWorkers    = 8
+	goldenHistoryLookback  = 70             // ensures SMA50 has sufficient bars after validation/warmup
+	defaultEnrichMinValIRR = 20_000_000_000 // 20 Billion Rials
 )
 
 // resolveGoldenUniverse returns live enriched TSETMC market data when tsetmcClient is configured,
@@ -130,13 +131,10 @@ func isFixedIncomeETF(item tsetmc.MarketWatchItem) bool {
 	if item.YVal != "305" && !strings.Contains(item.SectorName, "صندوق") {
 		return false
 	}
-	name := normalizer.NormalizePersian(item.CompanyName + " " + item.Symbol)
-	for _, excl := range []string{"اهرمی", "سهامی", "طلا", "سکه", "نفت", "مختلط"} {
-		if strings.Contains(name, excl) {
-			return false
-		}
-	}
-	return strings.Contains(name, "درآمد ثابت") || strings.Contains(name, "ثابت")
+	return events.ClassifyFund(events.BreadthItem{
+		Symbol:      item.Symbol,
+		CompanyName: item.CompanyName,
+	}) == events.FundFixedIncome
 }
 
 func (s *Service) getLiveFixedIncomeFlow() (float64, bool) {
@@ -367,6 +365,36 @@ func enrichSingleSymbolHistory(ctx context.Context, client *tsetmc.Client, sym *
 		sym.VolumeRatio = math.Round(*res.Latest.Volume.VolumeRatio*100) / 100
 	} else if res.Latest.Volume != nil && res.Latest.Volume.AverageVolume != nil && *res.Latest.Volume.AverageVolume > 0 && sym.Volume > 0 {
 		sym.VolumeRatio = math.Round((float64(sym.Volume)/(*res.Latest.Volume.AverageVolume))*100) / 100
+	}
+
+	if sortErr == nil && len(sorted) > 0 {
+		closes := make([]float64, len(sorted))
+		bars := make([]features.Bar, len(sorted))
+		for i, c := range sorted {
+			closes[i] = c.Close
+			bars[i] = features.Bar{
+				Date:   c.Date,
+				High:   c.High,
+				Low:    c.Low,
+				Close:  c.Close,
+				Volume: c.Volume,
+				Value:  c.Value,
+			}
+		}
+		last := len(sorted) - 1
+		if sma20, e20 := technical.CalculateSMA(closes, 20); e20 == nil && sma20[last] != nil {
+			sym.SMA20 = math.Round(*sma20[last]*100) / 100
+			if sma50, e50 := technical.CalculateSMA(closes, 50); e50 == nil && sma50[last] != nil && *sma50[last] > 0 {
+				sym.SMA50 = math.Round(*sma50[last]*100) / 100
+				sym.MACross20_50 = math.Round(((*sma20[last]-*sma50[last])/(*sma50[last]))*10000) / 100
+			}
+		}
+		if mfi := features.CalculateMFI(bars, 14); len(mfi) > last && mfi[last] != nil {
+			sym.MFI14 = math.Round(*mfi[last]*10) / 10
+		}
+		if vwap := features.CalculateRollingVWAP(bars, 20); len(vwap) > last && vwap[last] != nil {
+			sym.RollingVWAP20 = math.Round(*vwap[last]*100) / 100
+		}
 	}
 }
 
@@ -648,8 +676,14 @@ func (s *Service) loadLiveBacktestUniverse(ctx context.Context, symbols []string
 
 		symBars := make([]backtest.DailyBar, 0, len(hist.Records))
 		for _, r := range hist.Records {
-			upperLimit := r.YesterdayPrice * (1.0 + feeModel.DailyPriceLimitPct)
-			lowerLimit := r.YesterdayPrice * (1.0 - feeModel.DailyPriceLimitPct)
+			// Explicit fee-model override when supplied; otherwise the
+			// date-dependent TSE band (±3% until 2026-12-21, then ±5% stocks).
+			band := feeModel.DailyPriceLimitPct
+			if band <= 0 {
+				band = limits.BandPct(r.DateGregorian, limits.ProfileStandard)
+			}
+			upperLimit := r.YesterdayPrice * (1.0 + band)
+			lowerLimit := r.YesterdayPrice * (1.0 - band)
 			symBars = append(symBars, backtest.DailyBar{
 				Date:          r.DateGregorian,
 				Open:          r.FirstPrice,

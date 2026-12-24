@@ -11,53 +11,53 @@ import (
 type EventCategory string
 
 const (
-	CatDividendCapital   EventCategory = "DIVIDEND_CAPITAL"   // افزایش سرمایه و مجمع
-	CatFXPolicy          EventCategory = "FX_POLICY"          // تعدیل نرخ تسعیر یا نیما
-	CatEnergyRationing   EventCategory = "ENERGY_RATIONING"   // محدودیت گاز و برق صنایع
-	CatGeopoliticalStress EventCategory = "GEOPOLITICAL_STRESS"// رخداد نادر نظامی / استرس
-	CatInterestRateShift EventCategory = "INTEREST_RATE_SHIFT" // تغییر سود بانکی
-	CatCommodityShock    EventCategory = "COMMODITY_SHOCK"    // جهش جهانی کامودیتی
+	CatDividendCapital    EventCategory = "DIVIDEND_CAPITAL"    // افزایش سرمایه و مجمع
+	CatFXPolicy           EventCategory = "FX_POLICY"           // تعدیل نرخ تسعیر یا نیما
+	CatEnergyRationing    EventCategory = "ENERGY_RATIONING"    // محدودیت گاز و برق صنایع
+	CatGeopoliticalStress EventCategory = "GEOPOLITICAL_STRESS" // رخداد نادر نظامی / استرس
+	CatInterestRateShift  EventCategory = "INTEREST_RATE_SHIFT" // تغییر سود بانکی
+	CatCommodityShock     EventCategory = "COMMODITY_SHOCK"     // جهش جهانی کامودیتی
 )
 
 // HistoricalEvent represents an archived point-in-time event for descriptive study.
 type HistoricalEvent struct {
-	ID                         string        `json:"id"`
-	Title                      string        `json:"title"`
-	Category                   EventCategory `json:"category"`
-	Date                       time.Time     `json:"date"`
-	Sector                     string        `json:"sector"`
-	AffectedSymbols            []string      `json:"affected_symbols"`
-	EventWindowDays            int           `json:"event_window_days"` // e.g. 5 days post-event
-	AbnormalReturnPct          float64       `json:"abnormal_return_pct"` // AR = R_stock - R_market
-	CumulativeAbnormalReturnPct float64      `json:"cumulative_abnormal_return_pct"` // CAR
-	IsOverlapping              bool          `json:"is_overlapping"`
-	SampleCount                int           `json:"sample_count"`
-	IsStatisticallySignificant bool          `json:"is_statistically_significant"`
+	ID                          string        `json:"id"`
+	Title                       string        `json:"title"`
+	Category                    EventCategory `json:"category"`
+	Date                        time.Time     `json:"date"`
+	Sector                      string        `json:"sector"`
+	AffectedSymbols             []string      `json:"affected_symbols"`
+	EventWindowDays             int           `json:"event_window_days"`              // e.g. 5 days post-event
+	AbnormalReturnPct           float64       `json:"abnormal_return_pct"`            // AR = R_stock - R_market
+	CumulativeAbnormalReturnPct float64       `json:"cumulative_abnormal_return_pct"` // CAR
+	IsOverlapping               bool          `json:"is_overlapping"`
+	SampleCount                 int           `json:"sample_count"`
+	IsStatisticallySignificant  bool          `json:"is_statistically_significant"`
 }
 
 // EventStudySummary provides aggregated historical statistics per event category.
 type EventStudySummary struct {
-	Category          EventCategory `json:"category"`
-	Title             string        `json:"title"` // Persian name
-	EventCount        int           `json:"event_count"`
-	MeanCAR           float64       `json:"mean_car"`
-	MedianCAR         float64       `json:"median_car"`
-	WinRatePct        float64       `json:"win_rate_pct"`
-	OverlappingCount  int           `json:"overlapping_count"`
-	SampleWarning     string        `json:"sample_warning,omitempty"`
+	Category         EventCategory `json:"category"`
+	Title            string        `json:"title"` // Persian name
+	EventCount       int           `json:"event_count"`
+	MeanCAR          float64       `json:"mean_car"`
+	MedianCAR        float64       `json:"median_car"`
+	WinRatePct       float64       `json:"win_rate_pct"`
+	OverlappingCount int           `json:"overlapping_count"`
+	SampleWarning    string        `json:"sample_warning,omitempty"`
 }
 
 // RiskFlag represents a current context or stress-test regime flag (Level 3).
 type RiskFlag struct {
-	ID                       string    `json:"id"`
-	Title                    string    `json:"title"`
-	Type                     string    `json:"type"` // "GEOPOLITICAL", "REGULATORY", "LIQUIDITY"
-	Severity                 string    `json:"severity"` // "LOW", "MEDIUM", "HIGH", "CRITICAL"
-	ActiveSince              time.Time `json:"active_since"`
-	EffectiveTradingSession  string    `json:"effective_trading_session"` // "SAME_DAY" or "NEXT_TRADING_SESSION"
-	IsStressTestOnly         bool      `json:"is_stress_test_only"` // Strictly true: never scores stocks directly
-	ScenarioDescription      string    `json:"scenario_description"`
-	EstimatedMarketShockPct  float64   `json:"estimated_market_shock_pct"` // Hypothetical stress drawdown %
+	ID                      string    `json:"id"`
+	Title                   string    `json:"title"`
+	Type                    string    `json:"type"`     // "GEOPOLITICAL", "REGULATORY", "LIQUIDITY"
+	Severity                string    `json:"severity"` // "LOW", "MEDIUM", "HIGH", "CRITICAL"
+	ActiveSince             time.Time `json:"active_since"`
+	EffectiveTradingSession string    `json:"effective_trading_session"` // "SAME_DAY" or "NEXT_TRADING_SESSION"
+	IsStressTestOnly        bool      `json:"is_stress_test_only"`       // Strictly true: never scores stocks directly
+	ScenarioDescription     string    `json:"scenario_description"`
+	EstimatedMarketShockPct float64   `json:"estimated_market_shock_pct"` // Hypothetical stress drawdown %
 }
 
 // EventStudyReport encapsulates descriptive historical statistics and current risk context.
@@ -83,60 +83,60 @@ func NewEngine() *Engine {
 	now := time.Now()
 	events := []HistoricalEvent{
 		{
-			ID:                         "evt-fx-1402",
-			Title:                      "ابلاغ نرخ تسعیر ارز بانک‌ها و پتروشیمی‌ها بر مبنای ۳۷۵۰۰ تومان",
-			Category:                   CatFXPolicy,
-			Date:                       now.AddDate(0, -6, 0),
-			Sector:                     "بانک‌ها و پتروشیمی",
-			AffectedSymbols:            []string{"وبملت", "شپدیس", "نوری"},
-			EventWindowDays:            5,
-			AbnormalReturnPct:          2.85,
+			ID:                          "evt-fx-1402",
+			Title:                       "ابلاغ نرخ تسعیر ارز بانک‌ها و پتروشیمی‌ها بر مبنای ۳۷۵۰۰ تومان",
+			Category:                    CatFXPolicy,
+			Date:                        now.AddDate(0, -6, 0),
+			Sector:                      "بانک‌ها و پتروشیمی",
+			AffectedSymbols:             []string{"وبملت", "شپدیس", "نوری"},
+			EventWindowDays:             5,
+			AbnormalReturnPct:           2.85,
 			CumulativeAbnormalReturnPct: 5.40,
-			IsOverlapping:              false,
-			SampleCount:                14,
-			IsStatisticallySignificant: true,
+			IsOverlapping:               false,
+			SampleCount:                 14,
+			IsStatisticallySignificant:  true,
 		},
 		{
-			ID:                         "evt-gas-winter",
-			Title:                      "قطع گاز خوراک و سوخت صنایع پتروشیمی و فولاد در فصل سرما",
-			Category:                   CatEnergyRationing,
-			Date:                       now.AddDate(0, -8, 0),
-			Sector:                     "فلزات اساسی و پتروشیمی",
-			AffectedSymbols:            []string{"فولاد", "زاگرس", "پردیس"},
-			EventWindowDays:            5,
-			AbnormalReturnPct:          -3.20,
+			ID:                          "evt-gas-winter",
+			Title:                       "قطع گاز خوراک و سوخت صنایع پتروشیمی و فولاد در فصل سرما",
+			Category:                    CatEnergyRationing,
+			Date:                        now.AddDate(0, -8, 0),
+			Sector:                      "فلزات اساسی و پتروشیمی",
+			AffectedSymbols:             []string{"فولاد", "زاگرس", "پردیس"},
+			EventWindowDays:             5,
+			AbnormalReturnPct:           -3.20,
 			CumulativeAbnormalReturnPct: -4.80,
-			IsOverlapping:              true,
-			SampleCount:                8,
-			IsStatisticallySignificant: false,
+			IsOverlapping:               true,
+			SampleCount:                 8,
+			IsStatisticallySignificant:  false,
 		},
 		{
-			ID:                         "evt-rate-hike",
-			Title:                      "انتشار گواهی سپرده خاص ۳۰ درصدی توسط شبکه بانکی",
-			Category:                   CatInterestRateShift,
-			Date:                       now.AddDate(0, -10, 0),
-			Sector:                     "کل بازار",
-			AffectedSymbols:            []string{"فولاد", "فملی", "شستا", "خودرو"},
-			EventWindowDays:            5,
-			AbnormalReturnPct:          -2.10,
+			ID:                          "evt-rate-hike",
+			Title:                       "انتشار گواهی سپرده خاص ۳۰ درصدی توسط شبکه بانکی",
+			Category:                    CatInterestRateShift,
+			Date:                        now.AddDate(0, -10, 0),
+			Sector:                      "کل بازار",
+			AffectedSymbols:             []string{"فولاد", "فملی", "شستا", "خودرو"},
+			EventWindowDays:             5,
+			AbnormalReturnPct:           -2.10,
 			CumulativeAbnormalReturnPct: -3.90,
-			IsOverlapping:              false,
-			SampleCount:                12,
-			IsStatisticallySignificant: true,
+			IsOverlapping:               false,
+			SampleCount:                 12,
+			IsStatisticallySignificant:  true,
 		},
 		{
-			ID:                         "evt-capital-reval",
-			Title:                      "تأیید مجوز تجدید ارزیابی دارایی‌های هلدینگ‌ها و خودروسازان",
-			Category:                   CatDividendCapital,
-			Date:                       now.AddDate(0, -4, 0),
-			Sector:                     "خودرو و چندرشته‌ای",
-			AffectedSymbols:            []string{"خودرو", "خساپا", "وغدیر"},
-			EventWindowDays:            5,
-			AbnormalReturnPct:          4.10,
+			ID:                          "evt-capital-reval",
+			Title:                       "تأیید مجوز تجدید ارزیابی دارایی‌های هلدینگ‌ها و خودروسازان",
+			Category:                    CatDividendCapital,
+			Date:                        now.AddDate(0, -4, 0),
+			Sector:                      "خودرو و چندرشته‌ای",
+			AffectedSymbols:             []string{"خودرو", "خساپا", "وغدیر"},
+			EventWindowDays:             5,
+			AbnormalReturnPct:           4.10,
 			CumulativeAbnormalReturnPct: 7.20,
-			IsOverlapping:              true,
-			SampleCount:                16,
-			IsStatisticallySignificant: true,
+			IsOverlapping:               true,
+			SampleCount:                 16,
+			IsStatisticallySignificant:  true,
 		},
 	}
 

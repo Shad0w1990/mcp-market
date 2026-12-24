@@ -232,9 +232,9 @@ func TestBuyerPowerRatioCalculation(t *testing.T) {
 		{
 			Close:               1000,
 			IndividualBuyVol:    1000,
-			IndividualBuyCount:  10,  // per capita buy = 100
+			IndividualBuyCount:  10, // per capita buy = 100
 			IndividualSellVol:   500,
-			IndividualSellCount: 10,  // per capita sell = 50
+			IndividualSellCount: 10, // per capita sell = 50
 		},
 	}
 

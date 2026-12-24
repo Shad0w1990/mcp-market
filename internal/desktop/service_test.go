@@ -1081,7 +1081,6 @@ func TestService_PrintTop10BuyableStocks(t *testing.T) {
 	}
 }
 
-
 func TestService_RunGoldenBacktest(t *testing.T) {
 	cfg := config.DefaultConfig()
 	svc := NewService(cfg, nil)
@@ -1823,7 +1822,7 @@ func TestService_LiveTSETMCAndCodalIntegration_OfflineMock(t *testing.T) {
 				sellI = 15000000
 			}
 			items = append(items, map[string]any{
-				"insCode": d.insCode,
+				"insCode":      d.insCode,
 				"buy_I_Volume": buyI, "buy_CountI": 1000, "sell_I_Volume": sellI, "sell_CountI": 1200,
 				"buy_N_Volume": 5000000, "buy_CountN": 10, "sell_N_Volume": 15000000, "sell_CountN": 12,
 			})
@@ -2089,4 +2088,3 @@ func TestService_LiveIntegration_MacroAndIdeaMiner(t *testing.T) {
 		t.Errorf("did not expect DEMO_STATIC_DATA when live embeddings succeeded")
 	}
 }
-

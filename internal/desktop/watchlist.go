@@ -23,24 +23,24 @@ type Watchlist struct {
 
 // WatchlistItemData represents the market board snapshot of a symbol in a watchlist.
 type WatchlistItemData struct {
-	Symbol           string   `json:"symbol"`
-	InsCode          string   `json:"ins_code,omitempty"`
-	CompanyName      string   `json:"company_name"`
-	LastPrice        float64  `json:"last_price"`
-	ClosePrice       float64  `json:"close_price"`
-	YesterdayPrice   float64  `json:"yesterday_price"`
-	PriceChange      float64  `json:"price_change"`
-	PriceChangePct   float64  `json:"price_change_pct"`
-	CloseChangePct   float64  `json:"close_change_pct"`
-	HighPrice        float64  `json:"high_price"`
-	LowPrice         float64  `json:"low_price"`
-	Volume           int64    `json:"volume"`
-	Value            float64  `json:"value"`
-	TradesCount      int64    `json:"trades_count"`
-	Status           string   `json:"status"` // "مجاز", "مجاز-متوقف", "ممنوع-متوقف"
-	BuyerPowerRatio  *float64 `json:"buyer_power_ratio,omitempty"`
-	HasError         bool     `json:"has_error,omitempty"`
-	ErrorMessage     string   `json:"error_message,omitempty"`
+	Symbol          string   `json:"symbol"`
+	InsCode         string   `json:"ins_code,omitempty"`
+	CompanyName     string   `json:"company_name"`
+	LastPrice       float64  `json:"last_price"`
+	ClosePrice      float64  `json:"close_price"`
+	YesterdayPrice  float64  `json:"yesterday_price"`
+	PriceChange     float64  `json:"price_change"`
+	PriceChangePct  float64  `json:"price_change_pct"`
+	CloseChangePct  float64  `json:"close_change_pct"`
+	HighPrice       float64  `json:"high_price"`
+	LowPrice        float64  `json:"low_price"`
+	Volume          int64    `json:"volume"`
+	Value           float64  `json:"value"`
+	TradesCount     int64    `json:"trades_count"`
+	Status          string   `json:"status"` // "مجاز", "مجاز-متوقف", "ممنوع-متوقف"
+	BuyerPowerRatio *float64 `json:"buyer_power_ratio,omitempty"`
+	HasError        bool     `json:"has_error,omitempty"`
+	ErrorMessage    string   `json:"error_message,omitempty"`
 }
 
 // WatchlistStore defines the contract for persisting and managing watchlists.

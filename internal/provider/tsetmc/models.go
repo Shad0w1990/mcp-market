@@ -34,6 +34,32 @@ type SearchSymbolsOutput struct {
 	Meta       MetaInfo             `json:"meta"`
 }
 
+// Well-known TSETMC benchmark index InsCodes.
+const (
+	IndexInsCodeOverall       = "32097828799138957" // شاخص کل (TEDPIX)
+	IndexInsCodeEqualWeighted = "67130298613737946" // شاخص کل (هم‌وزن)
+)
+
+// IndexHistoryRecord represents one daily historical bar of a market index.
+type IndexHistoryRecord struct {
+	DateShamsi    string  `json:"date_shamsi"`    // YYYY/MM/DD
+	DateGregorian string  `json:"date_gregorian"` // YYYY-MM-DD
+	DateRaw       int     `json:"date_raw"`       // YYYYMMDD
+	Close         float64 `json:"close"`
+	High          float64 `json:"high"`
+	Low           float64 `json:"low"`
+}
+
+// IndexHistoryOutput represents historical daily levels for a TSETMC index.
+type IndexHistoryOutput struct {
+	InsCode         string               `json:"ins_code"`
+	RequestedLimit  int                  `json:"requested_limit"`
+	ReturnedRecords int                  `json:"returned_records"`
+	SortOrder       string               `json:"sort_order"` // "ascending_by_date"
+	Records         []IndexHistoryRecord `json:"records"`    // always [] if empty
+	Meta            MetaInfo             `json:"meta"`
+}
+
 // IndexItem represents an individual market index (e.g. Overall Index, Equal-Weighted).
 type IndexItem struct {
 	InsCode       string  `json:"ins_code"`
@@ -46,17 +72,18 @@ type IndexItem struct {
 
 // MarketOverviewOutput represents the macro market indices and trade metrics.
 type MarketOverviewOutput struct {
-	MarketID                  int         `json:"market_id"`            // 1: Bourse, 2: FaraBourse
-	MarketName                string      `json:"market_name"`          // "Tehran Stock Exchange (بورس تهران)"
-	SessionState              *string     `json:"session_state"`        // e.g. "OPEN", "CLOSED", null if unavailable
-	OverallIndex              *float64    `json:"overall_index"`        // شاخص کل
-	OverallIndexChange        *float64    `json:"overall_index_change"` // تغییر ریالی شاخص کل
-	OverallIndexChangePercent *float64    `json:"overall_index_change_percent"`
-	EqualWeightedIndex        *float64    `json:"equal_weighted_index"` // شاخص هم‌وزن
-	EqualWeightedIndexChange  *float64    `json:"equal_weighted_index_change"`
-	Indices                   []IndexItem `json:"indices"`              // always [] if empty, never null
-	CoverageDescription       string      `json:"coverage_description"` // Scope notice
-	Meta                      MetaInfo    `json:"meta"`
+	MarketID                        int         `json:"market_id"`            // 1: Bourse, 2: FaraBourse
+	MarketName                      string      `json:"market_name"`          // "Tehran Stock Exchange (بورس تهران)"
+	SessionState                    *string     `json:"session_state"`        // e.g. "OPEN", "CLOSED", null if unavailable
+	OverallIndex                    *float64    `json:"overall_index"`        // شاخص کل
+	OverallIndexChange              *float64    `json:"overall_index_change"` // تغییر ریالی شاخص کل
+	OverallIndexChangePercent       *float64    `json:"overall_index_change_percent"`
+	EqualWeightedIndex              *float64    `json:"equal_weighted_index"` // شاخص هم‌وزن
+	EqualWeightedIndexChange        *float64    `json:"equal_weighted_index_change"`
+	EqualWeightedIndexChangePercent *float64    `json:"equal_weighted_index_change_percent"`
+	Indices                         []IndexItem `json:"indices"`              // always [] if empty, never null
+	CoverageDescription             string      `json:"coverage_description"` // Scope notice
+	Meta                            MetaInfo    `json:"meta"`
 }
 
 // InstrumentIdentity isolates instrument identification and classification from live prices.

@@ -85,6 +85,11 @@ type GoldenSymbolInput struct {
 	VolumeRatio       float64 `json:"volume_ratio"`        // نسبت حجم معاملات به میانگین ماهانه
 	RSI14             float64 `json:"rsi_14"`
 	MACDHist          float64 `json:"macd_hist"`
+	SMA20             float64 `json:"sma_20,omitempty"`
+	SMA50             float64 `json:"sma_50,omitempty"`
+	MACross20_50      float64 `json:"ma_cross_20_50,omitempty"` // (SMA20 - SMA50) / SMA50 * 100
+	MFI14             float64 `json:"mfi_14,omitempty"`
+	RollingVWAP20     float64 `json:"rolling_vwap_20,omitempty"`
 	PERatio           float64 `json:"pe_ratio"`
 	ROEPct            float64 `json:"roe_pct"`
 

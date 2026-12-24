@@ -19,44 +19,44 @@ type AssetBreakdown struct {
 
 // FinancialRatios encapsulates liquidity, leverage, efficiency, profitability, valuation, and earnings quality metrics.
 type FinancialRatios struct {
-	Symbol             string   `json:"symbol"`
-	PeriodMonths       int      `json:"period_months"`
-	PeriodEndDate      string   `json:"period_end_date"`
-	IndustryType       string   `json:"industry_type"` // "standard", "banking", "insurance", "investment"
-	PriceBasisNote     string   `json:"price_basis_note,omitempty"` // "UNADJUSTED_PRICE"
+	Symbol         string `json:"symbol"`
+	PeriodMonths   int    `json:"period_months"`
+	PeriodEndDate  string `json:"period_end_date"`
+	IndustryType   string `json:"industry_type"`              // "standard", "banking", "insurance", "investment"
+	PriceBasisNote string `json:"price_basis_note,omitempty"` // "UNADJUSTED_PRICE"
 
 	// Liquidity
-	CurrentRatio       *float64 `json:"current_ratio"`        // CurrentAssets / CurrentLiabilities
-	QuickRatio         *float64 `json:"quick_ratio"`          // (CurrentAssets - Inventory - Prepayments) / CurrentLiabilities
-	CashRatio          *float64 `json:"cash_ratio"`           // Cash / CurrentLiabilities
+	CurrentRatio *float64 `json:"current_ratio"` // CurrentAssets / CurrentLiabilities
+	QuickRatio   *float64 `json:"quick_ratio"`   // (CurrentAssets - Inventory - Prepayments) / CurrentLiabilities
+	CashRatio    *float64 `json:"cash_ratio"`    // Cash / CurrentLiabilities
 
 	// Leverage & Solvency
-	DebtToAssets       *float64 `json:"debt_to_assets"`       // TotalLiabilities / TotalAssets
-	DebtToEquity       *float64 `json:"debt_to_equity"`       // TotalLiabilities / TotalEquity
-	FinancialLeverage  *float64 `json:"financial_leverage"`   // TotalAssets / TotalEquity
-	InterestCoverage   *float64 `json:"interest_coverage"`    // OperatingProfit / |FinancialExpenses|
+	DebtToAssets      *float64 `json:"debt_to_assets"`     // TotalLiabilities / TotalAssets
+	DebtToEquity      *float64 `json:"debt_to_equity"`     // TotalLiabilities / TotalEquity
+	FinancialLeverage *float64 `json:"financial_leverage"` // TotalAssets / TotalEquity
+	InterestCoverage  *float64 `json:"interest_coverage"`  // OperatingProfit / |FinancialExpenses|
 
 	// Efficiency
-	AssetTurnover      *float64 `json:"asset_turnover"`       // Annualized Revenue / TotalAssets
-	ReceivablesDays    *float64 `json:"receivables_days"`     // Receivables / Annualized Revenue * 365
-	InventoryDays      *float64 `json:"inventory_days"`       // Inventory / |Annualized COGS| * 365
+	AssetTurnover   *float64 `json:"asset_turnover"`   // Annualized Revenue / TotalAssets
+	ReceivablesDays *float64 `json:"receivables_days"` // Receivables / Annualized Revenue * 365
+	InventoryDays   *float64 `json:"inventory_days"`   // Inventory / |Annualized COGS| * 365
 
 	// Profitability
-	GrossMargin        *float64 `json:"gross_margin"`         // GrossProfit / Revenue * 100
-	OperatingMargin    *float64 `json:"operating_margin"`     // OperatingProfit / Revenue * 100
-	NetMargin          *float64 `json:"net_margin"`           // NetIncome / Revenue * 100
-	ROA                *float64 `json:"roa"`                  // Annualized NetIncome / TotalAssets * 100
-	ROE                *float64 `json:"roe"`                  // Annualized NetIncome / TotalEquity * 100
+	GrossMargin     *float64 `json:"gross_margin"`     // GrossProfit / Revenue * 100
+	OperatingMargin *float64 `json:"operating_margin"` // OperatingProfit / Revenue * 100
+	NetMargin       *float64 `json:"net_margin"`       // NetIncome / Revenue * 100
+	ROA             *float64 `json:"roa"`              // Annualized NetIncome / TotalAssets * 100
+	ROE             *float64 `json:"roe"`              // Annualized NetIncome / TotalEquity * 100
 
 	// Valuation & Book Value
-	BookValuePerShare  *float64 `json:"book_value_per_share"` // TotalEquity / SharesCount (Rials)
-	PriceToBook        *float64 `json:"price_to_book"`        // Unadjusted Price / BookValuePerShare
-	EPS                *float64 `json:"eps"`                  // Annualized NetIncome / SharesCount (Rials)
-	PriceToEarnings    *float64 `json:"price_to_earnings"`    // Unadjusted Price / EPS
+	BookValuePerShare *float64 `json:"book_value_per_share"` // TotalEquity / SharesCount (Rials)
+	PriceToBook       *float64 `json:"price_to_book"`        // Unadjusted Price / BookValuePerShare
+	EPS               *float64 `json:"eps"`                  // Annualized NetIncome / SharesCount (Rials)
+	PriceToEarnings   *float64 `json:"price_to_earnings"`    // Unadjusted Price / EPS
 
 	// Earnings Quality & Cash Flow
-	AccrualsRatio      *float64 `json:"accruals_ratio"`       // (NetIncome - OperatingCashFlow) / TotalAssets
-	CashToNetIncome    *float64 `json:"cash_to_net_income"`   // OperatingCashFlow / NetIncome
+	AccrualsRatio   *float64 `json:"accruals_ratio"`     // (NetIncome - OperatingCashFlow) / TotalAssets
+	CashToNetIncome *float64 `json:"cash_to_net_income"` // OperatingCashFlow / NetIncome
 
 	// YoY Growth (if prior year report available)
 	YoYRevenueGrowth   *float64 `json:"yoy_revenue_growth,omitempty"`
@@ -246,9 +246,12 @@ func ComputeRatios(report *ParsedReport, prevYearReport *ParsedReport, marketPri
 	// 5. Valuation & Book Value
 	effShares := sharesCount
 	if effShares <= 0 {
-		cap := report.GetItem("capital")
-		if cap != nil && *cap > 0 {
-			effShares = int64(*cap / 1000.0) // 1,000 Rials par value in Iran
+		capVal := report.GetItem("stated_capital")
+		if capVal == nil {
+			capVal = report.GetItem("capital")
+		}
+		if capVal != nil && *capVal > 0 {
+			effShares = int64(*capVal / 1000.0) // 1,000 Rials par value in Iran
 		}
 	}
 

@@ -169,6 +169,8 @@ func TestServerProtocolHandshakeAndAllTools(t *testing.T) {
 		"get_server_info":                false,
 		"search_symbols":                 false,
 		"get_market_overview":            false,
+		"get_market_breadth":             false,
+		"get_index_history":              false,
 		"get_symbol_info":                false,
 		"get_symbol_price":               false,
 		"get_symbol_order_book":          false,
@@ -179,6 +181,17 @@ func TestServerProtocolHandshakeAndAllTools(t *testing.T) {
 		"get_codal_financial_reports":    false,
 		"get_codal_announcement_summary": false,
 		"get_codal_company_reports":      false,
+		"analyze_symbol_technicals":      false,
+		"record_corporate_action":        false,
+		"list_corporate_actions":         false,
+		"record_market_event":            false,
+		"list_market_events":             false,
+		"get_event_impact":               false,
+		"get_macro_snapshot":             false,
+		"record_macro_override":          false,
+		"get_asset_macro_sensitivity":    false,
+		"assess_systemic_risk":           false,
+		"screen_stocks":                  false,
 	}
 
 	for _, tool := range toolsResult.Tools {
